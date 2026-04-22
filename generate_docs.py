@@ -1,71 +1,77 @@
 import os
 
-def generate_code_md():
-    root_dir = os.getcwd()
-    output_file = os.path.join(root_dir, 'codigoproyecto.md')
-    
-    ignore_dirs = {'.git', '.venv', '__pycache__', '.mypy_cache', 'assets', 'data', 'docs', 'tests'}
-    ignore_files = {'arbolproyecto.md', 'codigoproyecto.md', 'tmp_inspect_excel.py', 'generate_docs.py'}
-    
-    with open(output_file, 'w', encoding='utf-8') as f:
-        f.write("# Código Completo del Proyecto\n\n")
-        
-        for root, dirs, files in os.walk(root_dir):
-            dirs[:] = [d for d in dirs if d not in ignore_dirs]
-            files.sort()
-            
-            if not files:
-                continue
-                
-            rel_path = os.path.relpath(root, root_dir)
-            if rel_path == '.':
-                header = "Raíz del Proyecto"
-            else:
-                header = rel_path.replace(os.sep, ' / ').title()
-                
-            f.write(f"## {header}\n\n")
-            
-            for file in files:
-                if file in ignore_files or file.endswith(('.xlsx', '.pdf', '.png', '.jpg', '.ico')):
-                    continue
-                
-                file_path = os.path.join(root, file)
-                f.write(f"### {file}\n\n")
-                f.write("```python\n")
-                try:
-                    with open(file_path, 'r', encoding='utf-8') as code_file:
-                        f.write(code_file.read())
-                except Exception as e:
-                    f.write(f"# Error leyendo archivo: {e}\n")
-                f.write("\n```\n\n")
+def generate_docs():
+    root = os.getcwd()
+    # Carpetas a ignorar para mantener el repositorio limpio
+    ignore_folders = {
+        ".git", ".venv", "__pycache__", "dist", "build", 
+        ".gemini", ".mypy_cache", "scratch", ".ipynb_checkpoints"
+    }
+    # Archivos a ignorar en el arbol y el codigo
+    ignore_files = {
+        "arbolproyecto.md", "codigoproyecto.md", "generate_docs.py", 
+        "requirements.txt", ".gitignore", "README.md"
+    }
 
-def generate_tree(root_dir, ignore_dirs, ignore_files):
-    tree_file = os.path.join(root_dir, 'arbolproyecto.md')
-    with open(tree_file, 'w', encoding='utf-8') as f:
-        f.write("# Estructura del Proyecto\n\n```text\n")
-        f.write("LBEn_APP_Resol016/\n")
+    # --- 1. Generación del Árbol (ARBOLPROYECTO.MD) ---
+    tree = ["# Estructura del Proyecto: LBEn Resol 016/2024\n", "```text", "LBEn_APP_Resol016/"]
+    
+    def walk_tree(current_path, prefix=""):
+        try:
+            items = sorted(os.listdir(current_path))
+        except: return
+        items = [i for i in items if i not in ignore_folders and i not in ignore_files]
         
-        for root, dirs, files in os.walk(root_dir):
-            dirs[:] = [d for d in dirs if d not in ignore_dirs]
-            rel_root = os.path.relpath(root, root_dir)
-            if rel_root == '.':
-                level = 0
+        for i, item in enumerate(items):
+            is_last = (i == len(items) - 1)
+            connector = "└── " if is_last else "├── "
+            tree.append(f"{prefix}{connector}{item}")
+            
+            full_path = os.path.join(current_path, item)
+            if os.path.isdir(full_path):
+                new_prefix = prefix + ("    " if is_last else "│   ")
+                walk_tree(full_path, new_prefix)
+
+    walk_tree(root)
+    tree.append("```")
+    
+    with open(os.path.join(root, "arbolproyecto.md"), "w", encoding="utf-8") as f:
+        f.write("\n".join(tree))
+
+    # --- 2. Consolidación de Código (CODIGOPROYECTO.MD) ---
+    code_content = ["# Código Fuente Consolidado: LBEn Resol 016/2024\n"]
+    
+    def walk_code(current_path):
+        try:
+            items = sorted(os.listdir(current_path))
+        except: return
+        items = [i for i in items if i not in ignore_folders]
+        
+        for item in items:
+            full_path = os.path.join(current_path, item)
+            if os.path.isdir(full_path):
+                walk_code(full_path)
             else:
-                level = rel_root.count(os.sep) + 1
-            
-            if level > 0:
-                indent = '│   ' * (level - 1) + '├── '
-                f.write(f"{indent}{os.path.basename(root)}/\n")
-            
-            sub_indent = '│   ' * level + '├── '
-            for file in sorted(files):
-                if file in ignore_files or file.startswith('.') or file.endswith('.pyc'):
-                    continue
-                f.write(f"{sub_indent}{file}\n")
-        f.write("```\n")
+                if item.endswith(".py") or item == ".gitignore" or item == "requirements.txt":
+                    rel_path = os.path.relpath(full_path, root)
+                    if rel_path in ignore_files and item != ".gitignore" and item != "requirements.txt": 
+                        continue
+                    if "generate_docs.py" in rel_path: continue
+                    
+                    code_content.append(f"\n## Archivo: {rel_path}\n")
+                    lang = "python" if item.endswith(".py") else "text"
+                    code_content.append(f"```{lang}\n")
+                    try:
+                        with open(full_path, "r", encoding="utf-8") as f_in:
+                            code_content.append(f_in.read())
+                    except Exception as e:
+                        code_content.append(f"Error leyendo archivo: {e}")
+                    code_content.append("\n```\n")
+
+    walk_code(root)
+    with open(os.path.join(root, "codigoproyecto.md"), "w", encoding="utf-8") as f:
+        f.write("\n".join(code_content))
 
 if __name__ == "__main__":
-    generate_code_md()
-    ignore_dirs_tree = {'.git', '.venv', '__pycache__', '.mypy_cache'}
-    ignore_files_tree = {'arbolproyecto.md', 'codigoproyecto.md', 'generate_docs.py', 'tmp_inspect_excel.py'}
-    generate_tree(os.getcwd(), ignore_dirs_tree, ignore_files_tree)
+    generate_docs()
+    print("Documentación (Árbol y Código) actualizada con éxito.")

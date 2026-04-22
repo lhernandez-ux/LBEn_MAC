@@ -605,7 +605,7 @@ class M2ResultadosPage(ctk.CTkFrame):
         v_scroll.pack(fill="both", expand=True)
 
         col_map = [
-            "FechaStr", "Cons_Num", "Ajustado", "Cociente_Real", "LBEn_Ratio",
+            "FechaStr", "Normalizado", "Ajustado", "Cociente_Real", "LBEn_Ratio",
             "Desemp_kWh", "Desemp_Pct", "CUSUM_kWh",
             "Avance_Pot", "Avance_15", 
             "Desemp_COP", "CUSUM_COP", "Desemp_CO2", "CUSUM_CO2"

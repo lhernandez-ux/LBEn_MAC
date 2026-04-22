@@ -540,12 +540,12 @@ class M3ResultadosPage(ctk.CTkFrame):
             "Desempeño Ambiental Acumulado\n(kgCO2e)"
         ]
         col_w = 220
-        h_f = ctk.CTkFrame(inner, fg_color=COLORS.primary, height=45)
+        h_f = ctk.CTkFrame(inner, fg_color=COLORS.primary, height=55)
         h_f.pack(fill="x")
         for i, h in enumerate(headers):
             ctk.CTkLabel(h_f, text=h, text_color="white",
-                         font=(FONTS.family, FONTS.size_lg, "bold"), 
-                         width=col_w, justify="center").grid(row=0, column=i, padx=5)
+                         font=(FONTS.family, 11, "bold"), 
+                         width=col_w, justify="center", wraplength=200).grid(row=0, column=i, padx=5, sticky="nsew")
         
         # Compensador de Scrollbar
         ctk.CTkLabel(h_f, text="", width=20).grid(row=0, column=len(headers), padx=0)
@@ -579,7 +579,7 @@ class M3ResultadosPage(ctk.CTkFrame):
                 color = (COLORS.success if i == 3 and row['Desemp'] <= 0
                          else COLORS.danger if i == 3 else COLORS.text_primary)
                 ctk.CTkLabel(rf, text=v, width=col_w, text_color=color, 
-                             font=(FONTS.family, FONTS.size_lg), justify="center").grid(row=0, column=i, padx=5)
+                             font=(FONTS.family, FONTS.size_lg), justify="center").grid(row=0, column=i, padx=5, sticky="nsew")
             ctk.CTkFrame(v_scroll, fg_color=COLORS.border, height=1).pack(fill="x")
 
         self._chart_real_vs_base(scroll, dfm)

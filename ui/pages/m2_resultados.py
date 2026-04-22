@@ -590,11 +590,12 @@ class M2ResultadosPage(ctk.CTkFrame):
             "Desempeño Ambiental Acumulado\n(kgCO2e)"
         ]
         
-        h_frame = ctk.CTkFrame(inner_tbl, fg_color=COLORS.primary, height=45)
+        h_frame = ctk.CTkFrame(inner_tbl, fg_color=COLORS.primary, height=55) # Altura suficiente para wrapping
         h_frame.pack(fill="x")
         for i, h in enumerate(headers):
             ctk.CTkLabel(h_frame, text=h, text_color="white",
-                         font=(FONTS.family, FONTS.size_lg, "bold"), width=COL_W, justify="center").grid(row=0, column=i, padx=5)
+                         font=(FONTS.family, 11, "bold"), 
+                         width=COL_W, justify="center", wraplength=200).grid(row=0, column=i, padx=5, sticky="nsew")
         
         # Compensador de Scrollbar
         ctk.CTkLabel(h_frame, text="", width=20).grid(row=0, column=len(headers), padx=0)
@@ -604,7 +605,7 @@ class M2ResultadosPage(ctk.CTkFrame):
         v_scroll.pack(fill="both", expand=True)
 
         col_map = [
-            "FechaStr", "Cons_Num", "Cociente_Real", "LBEn_Ratio",
+            "FechaStr", "Cons_Num", "Ajustado", "Cociente_Real", "LBEn_Ratio",
             "Desemp_kWh", "Desemp_Pct", "CUSUM_kWh",
             "Avance_Pot", "Avance_15", 
             "Desemp_COP", "CUSUM_COP", "Desemp_CO2", "CUSUM_CO2"

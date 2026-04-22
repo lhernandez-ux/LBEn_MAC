@@ -607,12 +607,12 @@ class M1ResultadosPage(ctk.CTkFrame):
             "Desempeño Ambiental\n(kgCO2e)", 
             "Desempeño Ambiental Acumulado\n(kgCO2e)"
         ]
-        h_frame = ctk.CTkFrame(inner_tbl, fg_color=COLORS.primary, height=45) # Aumentado altura para el wrap
+        h_frame = ctk.CTkFrame(inner_tbl, fg_color=COLORS.primary, height=55) # Altura suficiente para wrapping
         h_frame.pack(fill="x")
         for i, h in enumerate(headers):
             ctk.CTkLabel(h_frame, text=h, text_color="white",
-                         font=(FONTS.family, FONTS.size_lg, "bold"), 
-                         width=COL_W, justify="center").grid(row=0, column=i, padx=5)
+                         font=(FONTS.family, 11, "bold"), 
+                         width=COL_W, justify="center", wraplength=200).grid(row=0, column=i, padx=5, sticky="nsew")
         
         # Compensador de Scrollbar (Derecha)
         ctk.CTkLabel(h_frame, text="", width=20).grid(row=0, column=len(headers), padx=0)
@@ -646,7 +646,7 @@ class M1ResultadosPage(ctk.CTkFrame):
                 txt_c = color_des if i in [4, 5, 6, 9, 10, 11, 12] else COLORS.text_primary
                 ctk.CTkLabel(r, text=v, width=COL_W,
                              font=(FONTS.family, FONTS.size_lg),
-                             text_color=txt_c, justify="center").grid(row=0, column=i, padx=5)
+                             text_color=txt_c, justify="center").grid(row=0, column=i, padx=5, sticky="nsew")
             ctk.CTkFrame(v_scroll, fg_color=COLORS.border, height=1).pack(fill="x")
         
         # Compensador inferior (opcional, para cuadrar con el header)

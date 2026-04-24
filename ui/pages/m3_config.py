@@ -123,7 +123,7 @@ class M3ConfigPage(ctk.CTkFrame):
 
         ctk.CTkLabel(
             card,
-            text="Agrega todas las variables que creas que pueden influir en el consumo "
+            text="Agrega todas las variables que tengas disponible "
                  "(Ej: Temperatura, Producción). Máximo 5.",
             font=(FONTS.family, FONTS.size_xs),
             text_color=COLORS.text_secondary,

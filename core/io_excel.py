@@ -239,28 +239,51 @@ def _leer_hoja_datos_generica(ws):
             headers.append(str(v).strip())
         else:
             break
-            
+
     datos_completos = []
+
+    # ── Detectar columna de exclusión (robusto: excluir, exclusión, etc.) ──
+    idx_excluir = None
+    for i, h in enumerate(headers):
+        if h and "exclu" in h.lower():
+            idx_excluir = i
+            break
+
     for r in range(8, 2000):
         fecha_v = ws.cell(row=r, column=2).value
-        if not fecha_v: break
-        
+        if not fecha_v:
+            break
+
         row = {"Fecha": str(fecha_v)}
+        excluir = False
+
         for i, h in enumerate(headers[1:]):
-            val = ws.cell(row=r, column=3+i).value
-            row[h] = _clean_num(val)
-        datos_completos.append(row)
-    
-    # TRUNCARE: Buscamos el último registro que tenga un consumo (Headers[1]) > 0
-    # Esto elimina las filas vacías de la plantilla hasta 2050 sin romper el flujo.
+            val = ws.cell(row=r, column=3 + i).value
+
+            # ── Si es columna de exclusión ──
+            if idx_excluir is not None and (i + 1) == idx_excluir:
+                if str(val).strip().lower() in ["si", "sí", "x", "1", "true"]:
+                    excluir = True
+            else:
+                row[h] = _clean_num(val)
+
+        # ── Solo guardar si NO está marcada para excluir ──
+        if not excluir:
+            datos_completos.append(row)
+
+    # ── TRUNCADO ORIGINAL (NO SE MODIFICA) ──
+    if len(headers) < 2:
+        return pd.DataFrame()
+
     col_consumo = headers[1]
     last_idx = -1
     for i, d in enumerate(datos_completos):
         if d.get(col_consumo, 0) > 0:
             last_idx = i
-    
+
     if last_idx != -1:
-        return pd.DataFrame(datos_completos[:last_idx+1])
+        return pd.DataFrame(datos_completos[:last_idx + 1])
+
     return pd.DataFrame()
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -325,11 +348,12 @@ def escribir_resultados_exploratorios(path, rec, just, tabla, config):
 def escribir_resultados_m1(path, df_lben, df_mon, df_base_f, df_excluidos, meta, config):
     if not os.path.exists(path):
         return False
+
     wb = load_workbook(path)
     fmt = "#,##0.00"
     fmt_pct = "0.0%"
-    
-    # 1. Hoja Modelo_LBEn
+
+    # ── 1. Hoja Modelo_LBEn ─────────────────────────────────────
     ws_mod = wb["Modelo_LBEn"]
     ws_mod["K5"] = "M1 (Consumo Absoluto)"
     ws_mod["M7"].value = meta.get("consumo_promedio_anual", 0)
@@ -337,27 +361,79 @@ def escribir_resultados_m1(path, df_lben, df_mon, df_base_f, df_excluidos, meta,
     ws_mod["M8"].value = meta.get("potencial_ahorro_kwh", 0)
     ws_mod["M8"].number_format = fmt
     ws_mod["M9"].value = meta.get("potencial_ahorro_pct", 0) / 100
-    ws_mod["M9"].number_format = "0.0%"
+    ws_mod["M9"].number_format = fmt_pct
 
-    # 2. Hoja Monitoreo (L:W → 12:23)
+    # ── 2. Hoja Período_Base (K y N) ────────────────────────────
+    if df_base_f is not None and not df_base_f.empty:
+        ws_base = wb["Período_Base"]
+
+        filas_excluidas = _filas_excluidas(ws_base)
+
+        idx_df = 0
+        df_base_tmp = df_base_f.reset_index(drop=True)
+
+        for fila_excel in range(8, 2000):
+
+            if fila_excel in filas_excluidas:
+                continue
+
+            fecha = ws_base.cell(row=fila_excel, column=2).value
+            if not fecha:
+                continue
+
+            if idx_df >= len(df_base_tmp):
+                continue
+
+            row = df_base_tmp.iloc[idx_df]
+            idx_df += 1
+
+            normalizado = row.get("Normalizado", 0)
+            ajustado    = row.get("Ajustado", 0)
+
+            ws_base.cell(row=fila_excel, column=11).value = normalizado  # K
+            ws_base.cell(row=fila_excel, column=11).number_format = fmt
+
+            ws_base.cell(row=fila_excel, column=12).value = ajustado     # L
+            ws_base.cell(row=fila_excel, column=12).number_format = fmt
+
+# ── 3. Hoja Monitoreo ───────────────────────────────────────
     if df_mon is not None and not df_mon.empty:
         ws_mon = wb["Monitoreo"]
-        for i, row in df_mon.iterrows():
-            f = 8 + i
-            # Fecha (B)
-            ws_mon.cell(row=f, column=2, value=row.get('Fecha', ''))
-            
-            # Datos calculados (L a W)
+
+        filas_excluidas = _filas_excluidas(ws_mon)
+
+        idx_df = 0
+        df_mon_tmp = df_mon.reset_index(drop=True)
+
+        for fila_excel in range(8, 2000):
+
+            if fila_excel in filas_excluidas:
+                continue
+
+            fecha = ws_mon.cell(row=fila_excel, column=2).value
+            if not fecha:
+                continue
+
+            if idx_df >= len(df_mon_tmp):
+                continue
+
+            row = df_mon_tmp.iloc[idx_df]
+            idx_df += 1
+
+            ws_mon.cell(row=fila_excel, column=2, value=row.get('Fecha', ''))
+
             mapping = [
                 ('Normalizado', 12), ('Ajustado', 13), ('LBEn_Mes', 14),
                 ('Desemp_kWh', 15),  ('Desemp_Pct', 16), ('CUSUM_kWh', 17),
                 ('Avance_Pot', 18),  ('Avance_15', 19),  ('Desemp_COP', 20),
                 ('CUSUM_COP', 21),   ('Desemp_CO2', 22), ('CUSUM_CO2', 23)
             ]
+
             for col_name, col_idx in mapping:
                 val = row.get(col_name, 0)
-                cell = ws_mon.cell(row=f, column=col_idx, value=val)
-                if col_idx in [16, 18, 19]: # Porcentajes
+                cell = ws_mon.cell(row=fila_excel, column=col_idx, value=val)
+
+                if col_idx in [16, 18, 19]:
                     cell.value = val / 100 if isinstance(val, (int, float)) else 0
                     cell.number_format = fmt_pct
                 else:
@@ -369,11 +445,12 @@ def escribir_resultados_m1(path, df_lben, df_mon, df_base_f, df_excluidos, meta,
 def escribir_resultados_m2(path, df_lben, df_mon, df_base_f, df_excluidos, meta, config):
     if not os.path.exists(path):
         return False
+
     wb = load_workbook(path)
     fmt = "#,##0.00"
     fmt_pct = "0.0%"
-    
-    # 1. Hoja Modelo_LBEn
+
+    # ── 1. Hoja Modelo_LBEn ─────────────────────────────────────
     ws_mod = wb["Modelo_LBEn"]
     ws_mod["K5"] = "M2 (Cociente de Valores Medidos)"
     ws_mod["M7"].value = meta.get("consumo_promedio_anual", 0)
@@ -381,17 +458,71 @@ def escribir_resultados_m2(path, df_lben, df_mon, df_base_f, df_excluidos, meta,
     ws_mod["M8"].value = meta.get("potencial_ahorro_kwh", 0)
     ws_mod["M8"].number_format = fmt
     ws_mod["M9"].value = meta.get("potencial_ahorro_pct", 0) / 100
-    ws_mod["M9"].number_format = "0.0%"
+    ws_mod["M9"].number_format = fmt_pct
 
-    # 2. Hoja Monitoreo (M:Y → 13:25)
+    # ── 2. Hoja Período_Base (L, M, N) ──────────────────────────
+    if df_base_f is not None and not df_base_f.empty:
+        ws_base = wb["Período_Base"]
+
+        filas_excluidas = _filas_excluidas(ws_base)
+
+        idx_df = 0
+        df_base_tmp = df_base_f.reset_index(drop=True)
+
+        for fila_excel in range(8, 2000):
+
+            if fila_excel in filas_excluidas:
+                continue
+
+            fecha = ws_base.cell(row=fila_excel, column=2).value
+            if not fecha:
+                continue
+
+            if idx_df >= len(df_base_tmp):
+                continue
+
+            row = df_base_tmp.iloc[idx_df]
+            idx_df += 1
+
+            normalizado = row.get("Normalizado", 0)
+            ajustado    = row.get("Ajustado", 0)
+            cociente    = row.get("Cociente", 0)
+
+            ws_base.cell(row=fila_excel, column=12).value = normalizado  # L
+            ws_base.cell(row=fila_excel, column=12).number_format = fmt
+
+            ws_base.cell(row=fila_excel, column=13).value = ajustado     # M
+            ws_base.cell(row=fila_excel, column=13).number_format = fmt
+
+            ws_base.cell(row=fila_excel, column=14).value = cociente     # N
+            ws_base.cell(row=fila_excel, column=14).number_format = fmt
+
+# ── 3. Hoja Monitoreo ───────────────────────────────────────
     if df_mon is not None and not df_mon.empty:
         ws_mon = wb["Monitoreo"]
-        for i, row in df_mon.iterrows():
-            f = 8 + i
-            # Fecha (B)
-            ws_mon.cell(row=f, column=2, value=row.get('Fecha', ''))
-            
-            # Datos calculados (M a Y)
+
+        filas_excluidas = _filas_excluidas(ws_mon)
+
+        idx_df = 0
+        df_mon_tmp = df_mon.reset_index(drop=True)
+
+        for fila_excel in range(8, 2000):
+
+            if fila_excel in filas_excluidas:
+                continue
+
+            fecha = ws_mon.cell(row=fila_excel, column=2).value
+            if not fecha:
+                continue
+
+            if idx_df >= len(df_mon_tmp):
+                continue
+
+            row = df_mon_tmp.iloc[idx_df]
+            idx_df += 1
+
+            ws_mon.cell(row=fila_excel, column=2, value=row.get('Fecha', ''))
+
             mapping = [
                 ('Normalizado', 13), ('Ajustado', 14), ('Cociente_Real', 15),
                 ('LBEn_Ratio', 16),  ('Desemp_kWh', 17), ('Desemp_Pct', 18),
@@ -399,10 +530,12 @@ def escribir_resultados_m2(path, df_lben, df_mon, df_base_f, df_excluidos, meta,
                 ('Desemp_COP', 22),  ('CUSUM_COP', 23),   ('Desemp_CO2', 24),
                 ('CUSUM_CO2', 25)
             ]
+
             for col_name, col_idx in mapping:
                 val = row.get(col_name, 0)
-                cell = ws_mon.cell(row=f, column=col_idx, value=val)
-                if col_idx in [18, 20, 21]: # Porcentajes
+                cell = ws_mon.cell(row=fila_excel, column=col_idx, value=val)
+
+                if col_idx in [18, 20, 21]:
                     cell.value = val / 100 if isinstance(val, (int, float)) else 0
                     cell.number_format = fmt_pct
                 else:
@@ -410,7 +543,6 @@ def escribir_resultados_m2(path, df_lben, df_mon, df_base_f, df_excluidos, meta,
 
     wb.save(path)
     return True
-
 def escribir_resultados_m3(path, res, config):
     """
     Escribe resultados del Modelo M3 en la plantilla Excel.
@@ -607,8 +739,8 @@ def escribir_resultados_m3(path, res, config):
 
         # Leer consumo de col C directamente del workbook (usuario lo escribe)
         consumo_raw = ws_mon.cell(row=fila_excel, column=3).value  # C = Consumo_kWh
-        if consumo_raw is None:
-            break  # No más datos → stop
+        #if consumo_raw is None:
+            #break  # No más datos → stop
 
         consumo_r = _clean_num(consumo_raw)
         if consumo_r <= 0:
@@ -681,3 +813,22 @@ def escribir_resultados_m3(path, res, config):
         return False
 
 
+def _filas_excluidas(ws):
+    filas_excluidas = set()
+
+    col_excluir = None
+    for c in range(3, 15):
+        h = ws.cell(row=6, column=c).value
+        if h and "exclu" in str(h).lower():
+            col_excluir = c
+            break
+
+    if col_excluir is None:
+        return filas_excluidas
+
+    for r in range(8, 2000):
+        val = ws.cell(row=r, column=col_excluir).value
+        if str(val).strip().lower() in ["si", "sí", "x", "1", "true"]:
+            filas_excluidas.add(r)
+
+    return filas_excluidas

@@ -152,7 +152,7 @@ class ExploratorioConfigPage(ctk.CTkFrame):
 
         ctk.CTkLabel(
             card,
-            text="Agrega todas las variables que creas que pueden influir "
+            text="Agrega todas las variables que tengas disponible. La Herramienta identificará cuál influye "
                  "en el consumo (Ej: Temperatura, Producción).",
             font=(FONTS.family, FONTS.size_xs),
             text_color=COLORS.text_secondary, anchor="w",

@@ -89,140 +89,169 @@ class HomePage(ctk.CTkFrame):
 
     # ── Contenido principal ───────────────────────────────────────────────────
     def _build_contenido(self):
-        contenido = ctk.CTkFrame(
-            self, fg_color=COLORS.bg_main, corner_radius=0
-        )
-        contenido.grid(row=0, column=1, sticky="nsew")
-        contenido.grid_columnconfigure(0, weight=1)
-        contenido.grid_rowconfigure(3, weight=1)
+            contenido = ctk.CTkFrame(
+                self, fg_color=COLORS.bg_main, corner_radius=0
+            )
+            contenido.grid(row=0, column=1, sticky="nsew")
+            contenido.grid_columnconfigure(0, weight=1)
+            contenido.grid_rowconfigure(4, weight=1)  # ← actualizado a 4
 
-        # ── Header ────────────────────────────────────────────────────────────
-        header = ctk.CTkFrame(
-            contenido, fg_color=COLORS.bg_main, corner_radius=0
-        )
-        header.grid(row=0, column=0, sticky="ew", padx=48, pady=(40, 0))
-        header.grid_columnconfigure(0, weight=1)
+            # ── Header ────────────────────────────────────────────────────────────
+            header = ctk.CTkFrame(
+                contenido, fg_color=COLORS.bg_main, corner_radius=0
+            )
+            header.grid(row=0, column=0, sticky="ew", padx=48, pady=(40, 0))
+            header.grid_columnconfigure(0, weight=1)
 
-        # Contenedor para Título + Botón Guía
-        top_row = ctk.CTkFrame(header, fg_color="transparent")
-        top_row.pack(fill="x")
+            top_row = ctk.CTkFrame(header, fg_color="transparent")
+            top_row.pack(fill="x")
 
-        ctk.CTkLabel(
-            top_row,
-            text="Bienvenido",
-            font=(FONTS.family, FONTS.size_title, "bold"),
-            text_color=COLORS.primary
-        ).pack(side="left")
+            ctk.CTkLabel(
+                top_row,
+                text="Bienvenido",
+                font=(FONTS.family, FONTS.size_title, "bold"),
+                text_color=COLORS.primary
+            ).pack(side="left")
 
-        ctk.CTkButton(
-            top_row,
-            text="📖 Guía de Usuario",
-            font=(FONTS.family, FONTS.size_sm, "bold"),
-            fg_color=COLORS.accent,
-            text_color=COLORS.primary,
-            hover_color="#D4E800",
-            corner_radius=DIMS.button_radius,
-            width=150,
-            height=32,
-            command=lambda: self.app.navegar("guia_usuario")
-        ).pack(side="right")
+            ctk.CTkButton(
+                top_row,
+                text="📖 Guía de Usuario",
+                font=(FONTS.family, FONTS.size_sm, "bold"),
+                fg_color=COLORS.accent,
+                text_color=COLORS.primary,
+                hover_color="#D4E800",
+                corner_radius=DIMS.button_radius,
+                width=150,
+                height=32,
+                command=lambda: self.app.navegar("guia_usuario")
+            ).pack(side="right")
 
-        ctk.CTkLabel(
-            header,
-            text="Esta herramienta permite establecer la línea base y monitorear el desempeño energético en Edificios,\n"
-                 "de acuerdo con la Resolución 016 de 2024.",
-            font=(FONTS.family, FONTS.size_md),
-            text_color=COLORS.text_secondary,
-            justify="left"
-        ).pack(anchor="w", pady=(6, 0))
+            ctk.CTkLabel(
+                header,
+                text="Esta herramienta permite establecer la línea base y monitorear el desempeño energético en Edificios,\n"
+                    "de acuerdo con la Resolución 016 de 2024.",
+                font=(FONTS.family, FONTS.size_md),
+                text_color=COLORS.text_secondary,
+                justify="left"
+            ).pack(anchor="w", pady=(6, 0))
 
-        # ── Cards de features ─────────────────────────────────────────────────
-        features = ctk.CTkFrame(
-            contenido, fg_color=COLORS.bg_main, corner_radius=0
-        )
-        features.grid(row=1, column=0, sticky="ew", padx=48, pady=(28, 0))
+            # ── Rutas principales ─────────────────────────────────────────────────
+            rutas = ctk.CTkFrame(
+                contenido, fg_color=COLORS.bg_main, corner_radius=0
+            )
+            rutas.grid(row=1, column=0, sticky="ew", padx=48, pady=(28, 0))  # ← row=1
+            rutas.grid_columnconfigure((0, 1), weight=1)
 
-        self._feature_card(features, "📊", "3 Modelos",
-                           "Absoluto · Cociente · Métodos Estadísticos", 0)
-        self._feature_card(features, "📥", "Hojas de Cálculo",
-                           "Descarga y Edita tus Datos", 1)
-        self._feature_card(features, "📈", "Gráficos",
-                           "Línea base · Desempeño Acum.", 2)
+            self._ruta_card(
+                rutas,
+                icono="🔍",
+                titulo="Análisis Exploratorio",
+                descripcion="No sé qué modelo usar.\nIdentificar variables y recibir\nrecomendación del sistema.",
+                boton_texto="Empezar",
+                boton_cmd=lambda: self.app.navegar("exploratorio_config"),
+                destacado=True,
+                col=0
+            )
 
-        # ── Rutas principales ─────────────────────────────────────────────────
-        rutas = ctk.CTkFrame(
-            contenido, fg_color=COLORS.bg_main, corner_radius=0
-        )
-        rutas.grid(row=2, column=0, sticky="ew", padx=48, pady=(28, 0))
-        rutas.grid_columnconfigure((0, 1), weight=1)
+            self._ruta_card(
+                rutas,
+                icono="📋",
+                titulo="Modelado Directo",
+                descripcion="Ya sé qué modelo usar.\nIr directo a la configuración\nde un modelo específico.",
+                boton_texto="Empezar",
+                boton_cmd=lambda: self.app.navegar("seleccion_modelo"),
+                destacado=False,
+                col=1
+            )
 
-        # Card Análisis Exploratorio
-        self._ruta_card(
-            rutas,
-            icono="🔍",
-            titulo="Análisis Exploratorio",
-            descripcion="No sé qué modelo usar.\nIdentificar variables y recibir\nrecomendación del sistema.",
-            boton_texto="Empezar",
-            boton_cmd=lambda: self.app.navegar("exploratorio_config"),
-            destacado=True,
-            col=0
-        )
+            # ── Cards de features ─────────────────────────────────────────────────
+            features_wrapper = ctk.CTkFrame(
+                contenido, fg_color=COLORS.bg_main, corner_radius=0
+            )
+            features_wrapper.grid(row=2, column=0, sticky="ew", padx=48, pady=(28, 0))  # ← row=2
 
-        # Card Modelado Directo
-        self._ruta_card(
-            rutas,
-            icono="📋",
-            titulo="Modelado Directo",
-            descripcion="Ya sé qué modelo usar.\nIr directo a la configuración\nde un modelo específico.",
-            boton_texto="Empezar",
-            boton_cmd=lambda: self.app.navegar("seleccion_modelo"),
-            destacado=False,
-            col=1
-        )
+        # Título centrado con líneas y barras de color
+            title_row = ctk.CTkFrame(features_wrapper, fg_color="transparent")
+            title_row.pack(fill="x", pady=(0, 12))
+            title_row.grid_columnconfigure(1, weight=0)
+            title_row.grid_columnconfigure(0, weight=1)
+            title_row.grid_columnconfigure(2, weight=1)
 
-        # ── Botón abrir proyecto ──────────────────────────────────────────────
-        footer = ctk.CTkFrame(
-            contenido, fg_color=COLORS.bg_main, corner_radius=0
-        )
-        footer.grid(row=3, column=0, sticky="sew", padx=48, pady=(20, 32))
-        footer.grid_columnconfigure(0, weight=1)
+            ctk.CTkFrame(title_row, fg_color=COLORS.border, height=1).grid(
+                row=0, column=0, sticky="ew", padx=(0, 10)
+            )
 
-        ctk.CTkButton(
-            footer,
-            text="📄  Informe UPME Resolución 016 de 2024",
-            font=(FONTS.family, FONTS.size_md),
-            fg_color=COLORS.bg_card,
-            text_color=COLORS.primary,
-            hover_color=COLORS.border,
-            border_width=1,
-            border_color=COLORS.border,
-            corner_radius=DIMS.button_radius,
-            height=44,
-            command=lambda: self.app.navegar("informe_upme")
-        ).grid(row=0, column=0, sticky="ew")
+            center = ctk.CTkFrame(title_row, fg_color="transparent")
+            center.grid(row=0, column=1)
 
-        # Copyright
-        ctk.CTkLabel(
-            footer,
-            text="© 2026 — Herramienta de análisis energético  |  Resolución UPME 016/2024",
-            font=(FONTS.family, FONTS.size_xs),
-            text_color=COLORS.text_secondary
-        ).grid(row=1, column=0, pady=(8, 0))
+            ctk.CTkFrame(center, fg_color=COLORS.accent, width=3, height=18, corner_radius=2).pack(
+                side="left", padx=(0, 8)
+            )
+            ctk.CTkLabel(
+                center,
+                text="¿Qué incluye la herramienta?",
+                font=(FONTS.family, FONTS.size_lg, "bold"),
+                text_color=COLORS.text_secondary
+            ).pack(side="left")
+            ctk.CTkFrame(center, fg_color=COLORS.accent, width=3, height=18, corner_radius=2).pack(
+                side="left", padx=(8, 0)
+            )
 
-        # ── Botón RESET (Flotante) ──────────────────────────────────────────
-        ctk.CTkButton(
-            contenido,
-            text="🔄 RESET",
-            font=(FONTS.family, FONTS.size_sm, "bold"),
-            fg_color=COLORS.accent,
-            text_color=COLORS.primary,
-            hover_color="#D4E800",
-            corner_radius=DIMS.button_radius,
-            width=100,
-            height=32,
-            command=self.app.reiniciar_app
-        ).place(relx=0.97, rely=0.97, anchor="se")
+            ctk.CTkFrame(title_row, fg_color=COLORS.border, height=1).grid(
+                row=0, column=2, sticky="ew", padx=(10, 0)
+            )
 
+            features = ctk.CTkFrame(features_wrapper, fg_color=COLORS.bg_main, corner_radius=0)
+            features.pack(fill="x")
+
+            self._feature_card(features, "📊", "3 Modelos",
+                            "Absoluto · Cociente · Métodos Estadísticos", 0)
+            self._feature_card(features, "📥", "Hojas de Cálculo",
+                            "Descarga y Edita tus Datos", 1)
+            self._feature_card(features, "📈", "Gráficos",
+                            "Línea base · Desempeño Acum.", 2)
+
+            # ── Botón abrir proyecto ──────────────────────────────────────────────
+            footer = ctk.CTkFrame(
+                contenido, fg_color=COLORS.bg_main, corner_radius=0
+            )
+            footer.grid(row=3, column=0, sticky="sew", padx=48, pady=(20, 32))  # ← row=3
+            footer.grid_columnconfigure(0, weight=1)
+
+            ctk.CTkButton(
+                footer,
+                text="📄  Informe UPME Resolución 016 de 2024",
+                font=(FONTS.family, FONTS.size_md),
+                fg_color=COLORS.bg_card,
+                text_color=COLORS.primary,
+                hover_color=COLORS.border,
+                border_width=1,
+                border_color=COLORS.border,
+                corner_radius=DIMS.button_radius,
+                height=44,
+                command=lambda: self.app.navegar("informe_upme")
+            ).grid(row=0, column=0, sticky="ew")
+
+            ctk.CTkLabel(
+                footer,
+                text="© 2026 — Herramienta de análisis energético  |  Resolución UPME 016/2024",
+                font=(FONTS.family, FONTS.size_xs),
+                text_color=COLORS.text_secondary
+            ).grid(row=1, column=0, pady=(8, 0))
+
+            # ── Botón RESET (Flotante) ────────────────────────────────────────────
+            ctk.CTkButton(
+                contenido,
+                text="🔄 RESET",
+                font=(FONTS.family, FONTS.size_sm, "bold"),
+                fg_color=COLORS.accent,
+                text_color=COLORS.primary,
+                hover_color="#D4E800",
+                corner_radius=DIMS.button_radius,
+                width=100,
+                height=32,
+                command=self.app.reiniciar_app
+            ).place(relx=0.97, rely=0.97, anchor="se")
     # ── Helpers ───────────────────────────────────────────────────────────────
     def _feature_card(self, parent, icono, titulo, subtitulo, col):
         card = ctk.CTkFrame(

@@ -100,7 +100,7 @@ class HomePage(ctk.CTkFrame):
             header = ctk.CTkFrame(
                 contenido, fg_color=COLORS.bg_main, corner_radius=0
             )
-            header.grid(row=0, column=0, sticky="ew", padx=48, pady=(40, 0))
+            header.grid(row=0, column=0, sticky="ew", padx=48, pady=(20, 0))
             header.grid_columnconfigure(0, weight=1)
 
             top_row = ctk.CTkFrame(header, fg_color="transparent")

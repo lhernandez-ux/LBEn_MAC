@@ -182,8 +182,7 @@ def recomendar_modelo(resultados: list[dict]) -> dict:
 
     Lógica:
         S = 0  →  M1 (Promedios)
-        S = 1  →  M2 (Cociente)
-        S ≥ 2  →  M3 (Regresión Lineal Múltiple)
+        S ≥ 1  →  M3 (Regresión Lineal Simple/Múltiple)
 
     Retorna dict con:
         modelo, codigo, titulo, justificacion, vars_significativas

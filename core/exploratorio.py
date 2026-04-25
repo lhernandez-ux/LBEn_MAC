@@ -218,13 +218,13 @@ def recomendar_modelo(resultados: list[dict]) -> dict:
     elif s == 1:
         var_nombre = vars_sig[0]["variable"]
         return {
-            "modelo":      "M2",
-            "codigo":      "M2",
-            "titulo":      "Modelo de Cociente (M2)",
+            "modelo":      "M3",
+            "codigo":      "M3",
+            "titulo":      "Regresión Lineal Simple (M3)",
             "justificacion": (
-                f"Se detectó 1 variable estadísticamente significativa "
-                f"(p < 0.05): '{var_nombre}'. El modelo M2 construirá "
-                f"el indicador de consumo como Energía / {var_nombre}."
+                f"Se detectó 1 variable significativa: '{var_nombre}'. "
+                "Se recomienda M3 (Regresión) para mayor precisión estadística (incluye consumo base). "
+                "Opcionalmente, puede usar M2 (Cociente) si requiere un indicador tipo ratio para Benchmarking."
             ),
             "vars_significativas": [v["variable"] for v in vars_sig]
         }
@@ -536,8 +536,7 @@ def _generar_interpretacion(
     if significativa:
         direccion = "positiva" if r > 0 else "negativa"
         fuerza = grado.lower()
-        impacto = "Variable dominante" if fuerza in ["alto", "muy alto"] else "Impacto moderado"
-        return f"Correlación {fuerza} {direccion} con el consumo. {impacto}. Incluir en modelo LBEn."
+        return f"Correlación {fuerza} {direccion} con el consumo. Incluir en modelo LBEn."
     else:
         return (
             f"No significativa (p ≥ 0.05). No incluir en modelo LBEn."

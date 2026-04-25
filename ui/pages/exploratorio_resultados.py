@@ -415,7 +415,7 @@ class ExploratorioResultadosPage(ctk.CTkFrame):
 
         from core.exploratorio import preparar_datos_scatter
 
-        card = self._card(parent, fila, "📊  Análisis de Dispersión y Proporcionalidad")
+        card = self._card(parent, fila, "📊  Análisis de Dispersión")
 
         grid = ctk.CTkFrame(card, fg_color="transparent")
         grid.pack(fill="x", padx=16, pady=(0, 16))

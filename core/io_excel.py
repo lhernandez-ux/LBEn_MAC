@@ -355,13 +355,88 @@ def escribir_resultados_m1(path, df_lben, df_mon, df_base_f, df_excluidos, meta,
 
     # ── 1. Hoja Modelo_LBEn ─────────────────────────────────────
     ws_mod = wb["Modelo_LBEn"]
+
+    # Identificación del proyecto (col D)
+    ws_mod["D5"] = config.get("nombre", "")
+    ws_mod["D6"] = config.get("fuente", "")
+    ws_mod["D7"] = config.get("unidad", "")
+    ws_mod["D8"] = config.get("zona", "")
+    ws_mod["D9"] = config.get("area", "")
+
+    # Tipo de modelo
     ws_mod["K5"] = "M1 (Consumo Absoluto)"
+
+    # Período base inicio/fin (leer de df_lben o config)
+    ws_mod["M5"] = config.get("pb_ini", "")
+    ws_mod["M6"] = config.get("pb_fin", "")
+
+    # Métricas (col K)
+    ws_mod["K6"].value = int(meta.get("n_inicial", 0))
+    ws_mod["K7"].value = int(meta.get("n_filt_est", 0))
+    ws_mod["K8"].value = int(meta.get("n_filt_man", 0))
+    ws_mod["K9"].value = int(meta.get("n_final", 0))
+    ws_mod["K10"].value = round(meta.get("fiabilidad", 0), 2)
+    ws_mod["K10"].number_format = fmt
+
+    # Potenciales (col M)
     ws_mod["M7"].value = meta.get("consumo_promedio_anual", 0)
     ws_mod["M7"].number_format = fmt
     ws_mod["M8"].value = meta.get("potencial_ahorro_kwh", 0)
     ws_mod["M8"].number_format = fmt
     ws_mod["M9"].value = meta.get("potencial_ahorro_pct", 0) / 100
     ws_mod["M9"].number_format = fmt_pct
+    ws_mod["M10"].value = meta.get("meta_15", meta.get("consumo_promedio_anual", 0) * 0.15)
+    ws_mod["M10"].number_format = fmt
+
+    # Tabla LBEn Mensual (filas 16-27): C=LBEn, D=N_usados, E=Lim_Inf, F=Lim_Sup
+    # Tabla Ahorro Potencial (filas 16-27): J=LBEn, K=Min_hist, L=Ahorro_kWh, M=Ahorro_%
+    meses_orden = ["Enero","Febrero","Marzo","Abril","Mayo","Junio",
+                   "Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"]
+    if df_lben is not None and not df_lben.empty:
+        # df_lben tiene columna 'mes' con nombre del mes
+        lben_dict = {}
+        for _, row in df_lben.iterrows():
+            mes_nom = str(row.get("mes", "")).strip()
+            lben_dict[mes_nom] = row
+
+        for i, mes in enumerate(meses_orden):
+            fila = 16 + i
+            r = lben_dict.get(mes, None)
+            if r is not None:
+                lben_val   = float(r.get("lben", 0) or 0)
+                n_usados   = int(r.get("n_usados", 0) or 0)
+                lim_inf    = float(r.get("lim_inf", 0) or 0)
+                lim_sup    = float(r.get("lim_sup", 0) or 0)
+                min_hist   = float(r.get("min_hist", 0) or 0)
+                ahorro_kwh = lben_val - min_hist
+                ahorro_pct = (ahorro_kwh / lben_val * 100) if lben_val > 0 else 0
+
+                # Tabla LBEn Mensual
+                ws_mod.cell(row=fila, column=3).value = lben_val     # C
+                ws_mod.cell(row=fila, column=3).number_format = fmt
+                ws_mod.cell(row=fila, column=4).value = n_usados     # D
+                ws_mod.cell(row=fila, column=5).value = lim_inf      # E
+                ws_mod.cell(row=fila, column=5).number_format = fmt
+                ws_mod.cell(row=fila, column=6).value = lim_sup      # F
+                ws_mod.cell(row=fila, column=6).number_format = fmt
+
+                # Tabla Ahorro Potencial
+                ws_mod.cell(row=fila, column=10).value = lben_val    # J
+                ws_mod.cell(row=fila, column=10).number_format = fmt
+                ws_mod.cell(row=fila, column=11).value = min_hist    # K
+                ws_mod.cell(row=fila, column=11).number_format = fmt
+                ws_mod.cell(row=fila, column=12).value = ahorro_kwh  # L
+                ws_mod.cell(row=fila, column=12).number_format = fmt
+                ws_mod.cell(row=fila, column=13).value = ahorro_pct / 100  # M
+                ws_mod.cell(row=fila, column=13).number_format = fmt_pct
+
+    # Datos excluidos (fila 35+)
+    if df_excluidos is not None and not df_excluidos.empty:
+        for i, row in df_excluidos.reset_index(drop=True).iterrows():
+            fila = 35 + i
+            ws_mod.cell(row=fila, column=2).value = str(row.get("Fecha", ""))
+            ws_mod.cell(row=fila, column=4).value = float(pd.to_numeric(row.get("Consumo", 0), errors="coerce") or 0)
+            ws_mod.cell(row=fila, column=4).number_format = fmt
 
     # ── 2. Hoja Período_Base (K y N) ────────────────────────────
     if df_base_f is not None and not df_base_f.empty:
@@ -452,13 +527,100 @@ def escribir_resultados_m2(path, df_lben, df_mon, df_base_f, df_excluidos, meta,
 
     # ── 1. Hoja Modelo_LBEn ─────────────────────────────────────
     ws_mod = wb["Modelo_LBEn"]
+
+    # Identificación del proyecto (col D)
+    ws_mod["D5"] = config.get("nombre", "")
+    ws_mod["D6"] = config.get("fuente", "")
+    ws_mod["D7"] = config.get("unidad", "")
+    ws_mod["D8"] = config.get("zona", "")
+    ws_mod["D9"] = config.get("area", "")
+    ws_mod["D10"] = config.get("var_relevante_nom", "")
+    ws_mod["D11"] = config.get("var_relevante_uni", "")
+
+    # Tipo de modelo
     ws_mod["K5"] = "M2 (Cociente de Valores Medidos)"
+
+    # Período base inicio/fin
+    ws_mod["M5"] = config.get("pb_ini", "")
+    ws_mod["M6"] = config.get("pb_fin", "")
+
+    # Métricas (col K)
+    n_inicial = int(meta.get("n_inicial", 0))
+    n_filtrado = int(meta.get("n_filtrado", 0))
+    n_final = int(meta.get("n_final", 0))
+    ws_mod["K6"].value = n_inicial
+    ws_mod["K7"].value = n_filtrado
+    ws_mod["K8"].value = 0   # filtrado manual (no separado en M2)
+    ws_mod["K9"].value = n_final
+    ws_mod["K10"].value = round(meta.get("fiabilidad", 0), 2)
+    ws_mod["K10"].number_format = fmt
+
+    # Potenciales (col M)
     ws_mod["M7"].value = meta.get("consumo_promedio_anual", 0)
     ws_mod["M7"].number_format = fmt
     ws_mod["M8"].value = meta.get("potencial_ahorro_kwh", 0)
     ws_mod["M8"].number_format = fmt
     ws_mod["M9"].value = meta.get("potencial_ahorro_pct", 0) / 100
     ws_mod["M9"].number_format = fmt_pct
+    ws_mod["M10"].value = meta.get("meta_15", meta.get("consumo_promedio_anual", 0) * 0.15)
+    ws_mod["M10"].number_format = fmt
+
+    # Tabla LBEn Mensual (filas 16-27):
+    #   C=LBEn(cociente), D=N_usados, E=Lim_Inf, F=Lim_Sup, G=Prom_Var_Rel
+    # Tabla Ahorro Potencial (filas 16-27):
+    #   J=LBEn(cociente), K=Min_hist_cociente, L=Ahorro_cociente, M=Ahorro_kWh, N=Ahorro_%
+    meses_orden = ["Enero","Febrero","Marzo","Abril","Mayo","Junio",
+                   "Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"]
+    if df_lben is not None and not df_lben.empty:
+        lben_dict = {}
+        for _, row in df_lben.iterrows():
+            mes_nom = str(row.get("mes", "")).strip()
+            lben_dict[mes_nom] = row
+
+        for i, mes in enumerate(meses_orden):
+            fila = 16 + i
+            r = lben_dict.get(mes, None)
+            if r is not None:
+                lben_val   = float(r.get("lben", 0) or 0)
+                n_usados   = int(r.get("n_usados", 0) or 0)
+                lim_inf    = float(r.get("lim_inf", 0) or 0)
+                lim_sup    = float(r.get("lim_sup", 0) or 0)
+                min_hist   = float(r.get("min_hist", 0) or 0)
+                prom_var   = float(r.get("prom_var_rel", 0) or 0)
+                aho_coc    = lben_val - min_hist
+                aho_kwh    = aho_coc * prom_var
+                aho_pct    = (aho_kwh / (lben_val * prom_var) * 100) if (lben_val * prom_var) > 0 else 0
+
+                # Tabla LBEn Mensual
+                ws_mod.cell(row=fila, column=3).value = lben_val   # C
+                ws_mod.cell(row=fila, column=3).number_format = fmt
+                ws_mod.cell(row=fila, column=4).value = n_usados   # D
+                ws_mod.cell(row=fila, column=5).value = lim_inf    # E
+                ws_mod.cell(row=fila, column=5).number_format = fmt
+                ws_mod.cell(row=fila, column=6).value = lim_sup    # F
+                ws_mod.cell(row=fila, column=6).number_format = fmt
+                ws_mod.cell(row=fila, column=7).value = prom_var   # G
+                ws_mod.cell(row=fila, column=7).number_format = fmt
+
+                # Tabla Ahorro Potencial
+                ws_mod.cell(row=fila, column=10).value = lben_val  # J
+                ws_mod.cell(row=fila, column=10).number_format = fmt
+                ws_mod.cell(row=fila, column=11).value = min_hist  # K
+                ws_mod.cell(row=fila, column=11).number_format = fmt
+                ws_mod.cell(row=fila, column=12).value = aho_coc   # L
+                ws_mod.cell(row=fila, column=12).number_format = fmt
+                ws_mod.cell(row=fila, column=13).value = aho_kwh   # M
+                ws_mod.cell(row=fila, column=13).number_format = fmt
+                ws_mod.cell(row=fila, column=14).value = aho_pct / 100  # N
+                ws_mod.cell(row=fila, column=14).number_format = fmt_pct
+
+    # Datos excluidos (fila 35+)
+    if df_excluidos is not None and not df_excluidos.empty:
+        for i, row in df_excluidos.reset_index(drop=True).iterrows():
+            fila = 35 + i
+            ws_mod.cell(row=fila, column=2).value = str(row.get("Fecha", ""))
+            ws_mod.cell(row=fila, column=4).value = float(pd.to_numeric(row.get("Consumo", 0), errors="coerce") or 0)
+            ws_mod.cell(row=fila, column=4).number_format = fmt
 
     # ── 2. Hoja Período_Base (L, M, N) ──────────────────────────
     if df_base_f is not None and not df_base_f.empty:

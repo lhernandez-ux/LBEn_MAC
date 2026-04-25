@@ -372,7 +372,7 @@ class M2ResultadosPage(ctk.CTkFrame):
 
         # D. Banda de confianza
         ax.fill_between(x_ticks, self.df_lben["lim_inf"], self.df_lben["lim_sup"],
-                        color=COLORS.primary, alpha=0.1, label="Confianza (±)")
+                        color=COLORS.primary, alpha=0.25, label="Confianza (±)")
 
         ax.set_xticks(x_ticks)
         ax.set_xticklabels(MESES_NOMBRES)
@@ -410,9 +410,9 @@ class M2ResultadosPage(ctk.CTkFrame):
         tbl.pack(pady=0)
         tbl.pack_configure(anchor="center")
 
-        COL_W = 160
+        COL_W = 145
         headers = ["Mes", "LBEn (Cociente)", "N Datos",
-                   "Límite Inf. (Cociente)", "Límite Sup. (Cociente)"]
+                   "Límite Inf. (Cociente)", "Límite Sup. (Cociente)", "Prom. Var. Relev."]
         h_frame = ctk.CTkFrame(tbl, fg_color=COLORS.primary, height=35)
         h_frame.pack(fill="x")
         for i, h in enumerate(headers):
@@ -427,6 +427,7 @@ class M2ResultadosPage(ctk.CTkFrame):
             ctk.CTkLabel(r, text=f"{int(row['n_usados'])}", width=COL_W, font=(FONTS.family, 11)).grid(row=0, column=2, padx=5)
             ctk.CTkLabel(r, text=f"{row['lim_inf']:,.2f}", width=COL_W, font=(FONTS.family, 11), text_color=COLORS.text_secondary).grid(row=0, column=3, padx=5)
             ctk.CTkLabel(r, text=f"{row['lim_sup']:,.2f}", width=COL_W, font=(FONTS.family, 11), text_color=COLORS.text_secondary).grid(row=0, column=4, padx=5)
+            ctk.CTkLabel(r, text=f"{row.get('prom_var_rel',0):,.1f}", width=COL_W, font=(FONTS.family, 11), text_color=COLORS.accent).grid(row=0, column=5, padx=5)
             ctk.CTkFrame(tbl, fg_color=COLORS.border, height=1).pack(fill="x")
 
     def _abrir_plotly_lben(self):
@@ -456,7 +457,7 @@ class M2ResultadosPage(ctk.CTkFrame):
             lim_inf = list(self.df_lben["lim_inf"])
             fig.add_trace(go.Scatter(
                 x=x_ticks + x_ticks[::-1], y=lim_sup + lim_inf[::-1],
-                fill="toself", fillcolor="rgba(30,100,60,0.1)",
+                fill="toself", fillcolor="rgba(30,100,60,0.25)",
                 line=dict(color="rgba(0,0,0,0)"), name="Confianza"))
             fig.update_xaxes(tickvals=x_ticks, ticktext=MESES_NOMBRES)
             fig.update_layout(title="Comportamiento Línea Base M2 — Interactivo",

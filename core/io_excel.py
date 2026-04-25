@@ -445,7 +445,7 @@ def escribir_resultados_m2(path, df_lben, df_mon, df_base_f, df_excluidos, meta,
     ws_mod["M10"].value = meta.get("meta_15", meta.get("consumo_promedio_anual", 0) * 0.15)
     ws_mod["M10"].number_format = fmt
 
-    # 1.1 TABLA LBEn MENSUAL (B16:F27)
+    # 1.1 TABLA LBEn MENSUAL (B16:G27) - M2 tiene col G para Promedio Var Relev
     if df_lben is not None:
         for i, row in df_lben.iterrows():
             f = 16 + i
@@ -454,16 +454,19 @@ def escribir_resultados_m2(path, df_lben, df_mon, df_base_f, df_excluidos, meta,
             ws_mod.cell(row=f, column=4, value=row['n_usados'])
             ws_mod.cell(row=f, column=5, value=row['lim_inf']).number_format = fmt
             ws_mod.cell(row=f, column=6, value=row['lim_sup']).number_format = fmt
+            # Columna G (7): Promedio mes Var Relevante
+            p_var = row.get('prom_var_rel', 0)
+            ws_mod.cell(row=f, column=7, value=p_var).number_format = fmt
 
-    # 1.2 TABLA AHORRO POTENCIAL (I16:N28) - M2 tiene 6 columnas
+    # 1.2 TABLA AHORRO POTENCIAL (I16:N28)
     if df_lben is not None:
         for i, row in df_lben.iterrows():
             f = 16 + i
             ahorro_cociente = row['lben'] - row['min_hist']
-            # Para M2, ahorro_kwh suele venir precalculado o se estima
-            # Usaremos los datos que vienen en la tabla_potenciales si están disponibles o cálculo directo
-            a_kwh = row.get('ahorro_kwh', 0) 
-            a_pct = row.get('ahorro_pct', 0) / 100
+            # Ahorro kWh = Ahorro Cociente * Promedio Var Relev mes
+            p_var = row.get('prom_var_rel', 0)
+            a_kwh = ahorro_cociente * p_var
+            a_pct = (ahorro_cociente / row['lben']) if row['lben'] > 0 else 0
 
             ws_mod.cell(row=f, column=9, value=row['mes'])
             ws_mod.cell(row=f, column=10, value=row['lben']).number_format = fmt
@@ -473,28 +476,29 @@ def escribir_resultados_m2(path, df_lben, df_mon, df_base_f, df_excluidos, meta,
             ws_mod.cell(row=f, column=14, value=a_pct).number_format = fmt_pct
 
         # FILA 28: PROMEDIO ANUAL (Totales M2)
-        # J=LBEn, K=MinHist, L=DifCociente, M=Ahorro_kWh, N=Ahorro_%
-        lben_sum = df_lben['lben'].sum()
-        min_sum = df_lben['min_hist'].sum()
-        ws_mod["J28"].value = lben_sum; ws_mod["J28"].number_format = fmt
-        ws_mod["K28"].value = min_sum;  ws_mod["K28"].number_format = fmt
-        ws_mod["L28"].value = lben_sum - min_sum; ws_mod["L28"].number_format = fmt
+        # J=LBEn(Prom), K=MinHist(Prom), L=DifCociente, M=Ahorro_kWh(SUM), N=Ahorro_%
+        lben_avg = df_lben['lben'].mean()
+        min_avg = df_lben['min_hist'].mean()
+        ws_mod["J28"].value = lben_avg; ws_mod["J28"].number_format = fmt
+        ws_mod["K28"].value = min_avg;  ws_mod["K28"].number_format = fmt
+        ws_mod["L28"].value = lben_avg - min_avg; ws_mod["L28"].number_format = fmt
         
-        # M13 y N13 para el ahorro total en kWh y %
+        # Ahorro TOTAL kWh es la suma de los ahorros mensuales
         a_kwh_total = meta.get("potencial_ahorro_kwh", 0)
         a_pct_total = meta.get("potencial_ahorro_pct", 0) / 100
         ws_mod["M28"].value = a_kwh_total; ws_mod["M28"].number_format = fmt
         ws_mod["N28"].value = a_pct_total; ws_mod["N28"].number_format = fmt_pct
 
-    # 2. Hoja Período_Base (K8:L...)
+    # 2. Hoja Período_Base (L8:N...) - M2 empieza en L para ser simétrico con Monitoreo
     if df_base_f is not None:
         ws_base = wb["Período_Base"]
         for i, row in df_base_f.iterrows():
             f = 8 + i
-            ws_base.cell(row=f, column=11, value=row.get('Normalizado', 0)).number_format = fmt
-            ws_base.cell(row=f, column=12, value=row.get('Ajustado', 0)).number_format = fmt
+            ws_base.cell(row=f, column=12, value=row.get('Normalizado', 0)).number_format = fmt
+            ws_base.cell(row=f, column=13, value=row.get('Ajustado', 0)).number_format = fmt
+            ws_base.cell(row=f, column=14, value=row.get('Cociente', 0)).number_format = fmt
 
-    # 3. Hoja Monitoreo (M:Y → 13:25)
+    # 3. Hoja Monitoreo (L:X → 12:24) - CORREGIDO EL CORRIMIENTO
     if df_mon is not None and not df_mon.empty:
         ws_mon = wb["Monitoreo"]
         for i, row in df_mon.iterrows():
@@ -510,7 +514,7 @@ def escribir_resultados_m2(path, df_lben, df_mon, df_base_f, df_excluidos, meta,
             for col_name, col_idx in mapping:
                 val = row.get(col_name, 0)
                 cell = ws_mon.cell(row=f, column=col_idx, value=val)
-                if col_idx in [18, 20, 21]: # Porcentajes
+                if col_idx in [18, 20, 21]: # Porcentajes (Desemp%, AvancePot, Avance15)
                     cell.value = val / 100 if isinstance(val, (int, float)) else 0
                     cell.number_format = fmt_pct
                 else:

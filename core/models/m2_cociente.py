@@ -101,6 +101,9 @@ def procesar_m2(df_base: pd.DataFrame, df_monitoreo: pd.DataFrame = None):
             resultados_lben.append({'mes': meses_nombres[m_idx], 'lben':0, 'n_usados':0, 'n_ini':0, 'lim_inf':0, 'lim_sup':0, 'min_hist':0, 'prom_var_rel':0})
             continue
             
+        # Promedio de la variable relevante de TODO el mes (sin filtrar)
+        prom_var_mes_total = datos_mes['VarRel_Num'].mean()
+
         mean_val = vals_cociente.mean()
         std_val  = vals_cociente.std()
         
@@ -110,12 +113,17 @@ def procesar_m2(df_base: pd.DataFrame, df_monitoreo: pd.DataFrame = None):
             f_mask = (vals_cociente >= mean_val - 2*std_val) & (vals_cociente <= mean_val + 2*std_val)
             
         filtered_rows = datos_mes[f_mask]
+        
+        # SI EL FILTRO ELIMINÓ TODO: Conservamos el más cercano al promedio
+        if filtered_rows.empty and n_mes > 0:
+            idx_closest = (datos_mes['Cociente'] - mean_val).abs().idxmin()
+            filtered_rows = datos_mes.loc[[idx_closest]]
+            
         n_final = len(filtered_rows)
         lben_cociente = filtered_rows['Cociente'].mean() if n_final > 0 else 0
-        prom_var_mes  = filtered_rows['VarRel_Num'].mean() if n_final > 0 else 0
         
         # Guardar excluidos estadísticos
-        outliers = datos_mes[~f_mask]
+        outliers = datos_mes[~datos_mes.index.isin(filtered_rows.index)]
         for idx in outliers.index:
             excluidos_lista.append({'Fecha': dfb.loc[idx, cols_b[0]], 'Consumo': dfb.loc[idx, 'Consumo_Num'], 'Motivo': 'Estadístico'})
 
@@ -128,13 +136,13 @@ def procesar_m2(df_base: pd.DataFrame, df_monitoreo: pd.DataFrame = None):
 
         resultados_lben.append({
             'mes': meses_nombres[m_idx], 
-            'lben': lben_cociente,  # Esto es LBEn(I)
+            'lben': lben_cociente, 
             'n_usados': n_final, 
             'n_ini': n_mes,
             'lim_inf': l_inf, 
             'lim_sup': l_sup,
             'min_hist': filtered_rows['Cociente'].min() if n_final > 0 else 0,
-            'prom_var_rel': prom_var_mes # G16:G27
+            'prom_var_rel': prom_var_mes_total
         })
         
     df_lben = pd.DataFrame(resultados_lben)

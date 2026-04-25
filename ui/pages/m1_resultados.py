@@ -625,8 +625,6 @@ class M1ResultadosPage(ctk.CTkFrame):
             r = ctk.CTkFrame(v_scroll, fg_color="transparent")
             r.pack(fill="x", pady=1)
 
-            color_des = COLORS.success if row['Desemp_kWh'] <= 0 else COLORS.danger
-
             vals = [
                 row['Fecha'],
                 f"{row['Normalizado']:,.1f}",
@@ -643,7 +641,17 @@ class M1ResultadosPage(ctk.CTkFrame):
                 f"{row['CUSUM_CO2']:,.1f}",
             ]
             for i, v in enumerate(vals):
-                txt_c = color_des if i in [4, 5, 6, 9, 10, 11, 12] else COLORS.text_primary
+                # Lógica de color independiente por celda para Desempeño
+                # Columnas: 4=kWh, 5=%, 6=CUSUM, 9=COP, 10=CUSUM_COP, 11=CO2, 12=CUSUM_CO2
+                if i in [4, 5, 6, 9, 10, 11, 12]:
+                    try:
+                        num_v = float(str(v).replace(",", ""))
+                        txt_c = COLORS.success if num_v <= 0 else COLORS.danger
+                    except:
+                        txt_c = COLORS.text_primary
+                else:
+                    txt_c = COLORS.text_primary
+
                 ctk.CTkLabel(r, text=v, width=COL_W,
                              font=(FONTS.family, FONTS.size_lg),
                              text_color=txt_c, justify="center").grid(row=0, column=i, padx=5, sticky="nsew")

@@ -617,18 +617,19 @@ class M2ResultadosPage(ctk.CTkFrame):
                 val = row.get(col, "---")
                 color = COLORS.text_primary
                 
-                # Resaltar en rojo/verde columnas de desempeño
-                if c_idx in [4, 5, 6, 9, 10, 11, 12]:
+                # Resaltar en rojo/verde columnas de desempeño (M2)
+                # Indices en M2: 5=kWh, 6=%, 7=CUSUM, 10=COP, 11=CUSUM_COP, 12=CO2, 13=CUSUM_CO2
+                if c_idx in [5, 6, 7, 10, 11, 12, 13]:
                     try:
-                        # Usamos Desemp_kWh (col 4) para decidir el color de todo el bloque de desempeño
-                        des_val = float(row.get("Desemp_kWh", 0))
-                        color = COLORS.success if des_val <= 0 else COLORS.danger
-                    except: pass
+                        num_v = float(str(val).replace(",", ""))
+                        color = COLORS.success if num_v <= 0 else COLORS.danger
+                    except:
+                        color = COLORS.text_primary
 
                 # Formateo según tipo
-                if c_idx in [5, 7, 8]: # Porcentajes
+                if c_idx in [6, 8, 9]: # Porcentajes (M2 index: 6=Desemp%, 8=AvancePot, 9=Avance15)
                     txt = f"{float(val):.1f}" if isinstance(val, (int, float)) else str(val) # Sin %
-                elif c_idx in [9, 10]: # COP (Sin decimales)
+                elif c_idx in [10, 11]: # COP (Sin decimales)
                     txt = f"{float(val):,.0f}" if isinstance(val, (int, float)) else str(val)
                 elif isinstance(val, (int, float)):
                     txt = f"{val:,.1f}"

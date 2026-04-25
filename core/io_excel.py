@@ -339,15 +339,42 @@ def escribir_resultados_m1(path, df_lben, df_mon, df_base_f, df_excluidos, meta,
     ws_mod["M9"].value = meta.get("potencial_ahorro_pct", 0) / 100
     ws_mod["M9"].number_format = "0.0%"
 
-    # 2. Hoja Monitoreo (L:W → 12:23)
+    # 1.1 TABLA LBEn MENSUAL (B16:F27)
+    if df_lben is not None:
+        for i, row in df_lben.iterrows():
+            f = 16 + i
+            ws_mod.cell(row=f, column=2, value=row['mes'])
+            ws_mod.cell(row=f, column=3, value=row['lben']).number_format = fmt
+            ws_mod.cell(row=f, column=4, value=row['n_usados'])
+            ws_mod.cell(row=f, column=5, value=row['lim_inf']).number_format = fmt
+            ws_mod.cell(row=f, column=6, value=row['lim_sup']).number_format = fmt
+
+    # 1.2 TABLA AHORRO POTENCIAL (I16:M28)
+    if df_lben is not None:
+        for i, row in df_lben.iterrows():
+            f = 16 + i
+            ahorro_kwh = row['lben'] - row['min_hist']
+            ahorro_pct = (ahorro_kwh / row['lben']) if row['lben'] > 0 else 0
+            ws_mod.cell(row=f, column=9, value=row['mes'])
+            ws_mod.cell(row=f, column=10, value=row['lben']).number_format = fmt
+            ws_mod.cell(row=f, column=11, value=row['min_hist']).number_format = fmt
+            ws_mod.cell(row=f, column=12, value=ahorro_kwh).number_format = fmt
+            ws_mod.cell(row=f, column=13, value=ahorro_pct).number_format = fmt_pct
+
+    # 2. Hoja Período_Base (K8:L...)
+    if df_base_f is not None:
+        ws_base = wb["Período_Base"]
+        for i, row in df_base_f.iterrows():
+            f = 8 + i
+            ws_base.cell(row=f, column=11, value=row.get('Normalizado', 0)).number_format = fmt
+            ws_base.cell(row=f, column=12, value=row.get('Ajustado', 0)).number_format = fmt
+
+    # 3. Hoja Monitoreo (L:W → 12:23)
     if df_mon is not None and not df_mon.empty:
         ws_mon = wb["Monitoreo"]
         for i, row in df_mon.iterrows():
             f = 8 + i
-            # Fecha (B)
             ws_mon.cell(row=f, column=2, value=row.get('Fecha', ''))
-            
-            # Datos calculados (L a W)
             mapping = [
                 ('Normalizado', 12), ('Ajustado', 13), ('LBEn_Mes', 14),
                 ('Desemp_kWh', 15),  ('Desemp_Pct', 16), ('CUSUM_kWh', 17),
@@ -362,7 +389,6 @@ def escribir_resultados_m1(path, df_lben, df_mon, df_base_f, df_excluidos, meta,
                     cell.number_format = fmt_pct
                 else:
                     cell.number_format = fmt
-
     wb.save(path)
     return True
 
@@ -383,15 +409,42 @@ def escribir_resultados_m2(path, df_lben, df_mon, df_base_f, df_excluidos, meta,
     ws_mod["M9"].value = meta.get("potencial_ahorro_pct", 0) / 100
     ws_mod["M9"].number_format = "0.0%"
 
-    # 2. Hoja Monitoreo (M:Y → 13:25)
+    # 1.1 TABLA LBEn MENSUAL (B16:F27)
+    if df_lben is not None:
+        for i, row in df_lben.iterrows():
+            f = 16 + i
+            ws_mod.cell(row=f, column=2, value=row['mes'])
+            ws_mod.cell(row=f, column=3, value=row['lben']).number_format = fmt
+            ws_mod.cell(row=f, column=4, value=row['n_usados'])
+            ws_mod.cell(row=f, column=5, value=row['lim_inf']).number_format = fmt
+            ws_mod.cell(row=f, column=6, value=row['lim_sup']).number_format = fmt
+
+    # 1.2 TABLA AHORRO POTENCIAL (I16:M28)
+    if df_lben is not None:
+        for i, row in df_lben.iterrows():
+            f = 16 + i
+            ahorro_kwh = row['lben'] - row['min_hist']
+            ahorro_pct = (ahorro_kwh / row['lben']) if row['lben'] > 0 else 0
+            ws_mod.cell(row=f, column=9, value=row['mes'])
+            ws_mod.cell(row=f, column=10, value=row['lben']).number_format = fmt
+            ws_mod.cell(row=f, column=11, value=row['min_hist']).number_format = fmt
+            ws_mod.cell(row=f, column=12, value=ahorro_kwh).number_format = fmt
+            ws_mod.cell(row=f, column=13, value=ahorro_pct).number_format = fmt_pct
+
+    # 2. Hoja Período_Base (K8:L...)
+    if df_base_f is not None:
+        ws_base = wb["Período_Base"]
+        for i, row in df_base_f.iterrows():
+            f = 8 + i
+            ws_base.cell(row=f, column=11, value=row.get('Normalizado', 0)).number_format = fmt
+            ws_base.cell(row=f, column=12, value=row.get('Ajustado', 0)).number_format = fmt
+
+    # 3. Hoja Monitoreo (M:Y → 13:25)
     if df_mon is not None and not df_mon.empty:
         ws_mon = wb["Monitoreo"]
         for i, row in df_mon.iterrows():
             f = 8 + i
-            # Fecha (B)
             ws_mon.cell(row=f, column=2, value=row.get('Fecha', ''))
-            
-            # Datos calculados (M a Y)
             mapping = [
                 ('Normalizado', 13), ('Ajustado', 14), ('Cociente_Real', 15),
                 ('LBEn_Ratio', 16),  ('Desemp_kWh', 17), ('Desemp_Pct', 18),
@@ -407,7 +460,6 @@ def escribir_resultados_m2(path, df_lben, df_mon, df_base_f, df_excluidos, meta,
                     cell.number_format = fmt_pct
                 else:
                     cell.number_format = fmt
-
     wb.save(path)
     return True
 

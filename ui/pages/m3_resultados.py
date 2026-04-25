@@ -631,7 +631,7 @@ class M3ResultadosPage(ctk.CTkFrame):
 
         base_arr = np.array(base)
         ax.fill_between(fechas, base_arr - 2*rmse, base_arr + 2*rmse,
-                        color=COLORS.primary, alpha=0.1, label="Banda Control")
+                        color=COLORS.primary, alpha=0.25, label="Banda Control")
 
         ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.15), ncol=3, fontsize=8)
         plt.xticks(rotation=30, ha="right", fontsize=8)

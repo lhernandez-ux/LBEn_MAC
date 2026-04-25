@@ -379,8 +379,8 @@ class M1ResultadosPage(ctk.CTkFrame):
                 linewidth=2, linestyle='--', label="Línea Meta")
 
         # D. Banda de confianza
-        ax.fill_between(x_ticks, self.df_lben['lim_inf'], self.df_lben['lim_sup'],
-                        color=COLORS.primary, alpha=0.1, label="Confianza (±10%)")
+        ax.fill_between(x_ticks, self.df_lben["lim_inf"], self.df_lben["lim_sup"],
+                        color=COLORS.primary, alpha=0.25, label="Confianza (±)")
 
         ax.set_xticks(x_ticks)
         ax.set_xticklabels(MESES_NOMBRES)
@@ -462,8 +462,8 @@ class M1ResultadosPage(ctk.CTkFrame):
             lim_inf = list(self.df_lben['lim_inf'])
             fig.add_trace(go.Scatter(
                 x=x_ticks + x_ticks[::-1], y=lim_sup + lim_inf[::-1],
-                fill='toself', fillcolor='rgba(30,100,60,0.1)',
-                line=dict(color='rgba(0,0,0,0)'), name='Confianza (±10%)',
+                fill="toself", fillcolor="rgba(30,100,60,0.25)",
+                line=dict(color="rgba(0,0,0,0)"), name="Confianza",
                 hoverinfo='skip'))
 
             fig.add_trace(go.Scatter(

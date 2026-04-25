@@ -580,8 +580,8 @@ def escribir_resultados_m3(path, res, config):
                 celda_vif.value = vif_val
                 celda_vif.number_format = fmt_num
                 
-                # Alerta visual si VIF > 10 (Color Rojo)
-                if float(vif_val) > 10:
+                # Alerta visual si VIF > 5 (Color Rojo)
+                if float(vif_val) > 5:
                     celda_vif.font = Font(color="FF0000", bold=True)
                 else:
                     celda_vif.font = Font(color="000000", bold=False)

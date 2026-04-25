@@ -279,7 +279,14 @@ class M3ResultadosPage(ctk.CTkFrame):
                         f"{ct['p_vals'][i]:,.4f}", "---" if np.isnan(ct['vif'][i]) else f"{ct['vif'][i]:.2f}"]
 
                 for j, val in enumerate(vals):
-                    ctk.CTkLabel(row_f, text=val, font=(FONTS.family, FONTS.size_lg), text_color=COLORS.text_primary,
+                    v_color = COLORS.text_primary
+                    if j == 4: # Columna VIF
+                        try:
+                            vif_val = float(val)
+                            if vif_val > 5: v_color = COLORS.danger
+                        except: pass
+                        
+                    ctk.CTkLabel(row_f, text=val, font=(FONTS.family, FONTS.size_lg), text_color=v_color,
                                 anchor="center").place(relx=sum(rel_widths_ct[:j]), rely=0.5, relwidth=rel_widths_ct[j], anchor="w")
 
                 if i < len(ct['vars']) - 1:

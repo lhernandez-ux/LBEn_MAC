@@ -160,6 +160,9 @@ class M2CargaPage(ctk.CTkFrame):
         try:
             df_lben, df_mon, df_bf, df_exc = procesar_m2(self.df_base, self.df_monitoreo)
             metricas = calcular_resumen_metricas_m2(df_lben, self.df_base)
+            # Inyectar fechas para el reporte Excel
+            metricas["pb_ini"] = self.app.session.get("pb_ini", "")
+            metricas["pb_fin"] = self.app.session.get("pb_fin", "")
             
             self.app.session.update({
                 "df_base_raw": self.df_base,

@@ -332,12 +332,26 @@ def escribir_resultados_m1(path, df_lben, df_mon, df_base_f, df_excluidos, meta,
     # 1. Hoja Modelo_LBEn
     ws_mod = wb["Modelo_LBEn"]
     ws_mod["K5"] = "M1 (Consumo Absoluto)"
+    
+    # Métricas de Datos (K6 a K10)
+    ws_mod["K6"] = meta.get("n_inicial", 0)
+    ws_mod["K7"] = meta.get("n_filt_est", 0)
+    ws_mod["K8"] = meta.get("n_filt_man", 0)
+    ws_mod["K9"] = meta.get("n_final", 0)
+    ws_mod["K10"].value = meta.get("fiabilidad", 0) / 100
+    ws_mod["K10"].number_format = "0.0%"
+
+    # Fechas y Totales (M5 a M10)
+    ws_mod["M5"] = meta.get("pb_ini", "")
+    ws_mod["M6"] = meta.get("pb_fin", "")
     ws_mod["M7"].value = meta.get("consumo_promedio_anual", 0)
     ws_mod["M7"].number_format = fmt
     ws_mod["M8"].value = meta.get("potencial_ahorro_kwh", 0)
     ws_mod["M8"].number_format = fmt
     ws_mod["M9"].value = meta.get("potencial_ahorro_pct", 0) / 100
     ws_mod["M9"].number_format = "0.0%"
+    ws_mod["M10"].value = meta.get("meta_15", meta.get("consumo_promedio_anual", 0) * 0.15)
+    ws_mod["M10"].number_format = fmt
 
     # 1.1 TABLA LBEn MENSUAL (B16:F27)
     if df_lben is not None:
@@ -360,6 +374,14 @@ def escribir_resultados_m1(path, df_lben, df_mon, df_base_f, df_excluidos, meta,
             ws_mod.cell(row=f, column=11, value=row['min_hist']).number_format = fmt
             ws_mod.cell(row=f, column=12, value=ahorro_kwh).number_format = fmt
             ws_mod.cell(row=f, column=13, value=ahorro_pct).number_format = fmt_pct
+            
+        # FILA 28: PROMEDIO ANUAL (Totales)
+        ws_mod["J28"].value = df_lben['lben'].sum();      ws_mod["J28"].number_format = fmt
+        ws_mod["K28"].value = df_lben['min_hist'].sum();  ws_mod["K28"].number_format = fmt
+        ahorro_tot = df_lben['lben'].sum() - df_lben['min_hist'].sum()
+        ws_mod["L28"].value = ahorro_tot;                 ws_mod["L28"].number_format = fmt
+        pct_tot = (ahorro_tot / df_lben['lben'].sum()) if df_lben['lben'].sum() > 0 else 0
+        ws_mod["M28"].value = pct_tot;                    ws_mod["M28"].number_format = fmt_pct
 
     # 2. Hoja Período_Base (K8:L...)
     if df_base_f is not None:
@@ -402,12 +424,26 @@ def escribir_resultados_m2(path, df_lben, df_mon, df_base_f, df_excluidos, meta,
     # 1. Hoja Modelo_LBEn
     ws_mod = wb["Modelo_LBEn"]
     ws_mod["K5"] = "M2 (Cociente de Valores Medidos)"
+
+    # Métricas de Datos (K6 a K10)
+    ws_mod["K6"] = meta.get("n_inicial", 0)
+    ws_mod["K7"] = meta.get("n_filt_est", 0)
+    ws_mod["K8"] = meta.get("n_filt_man", 0)
+    ws_mod["K9"] = meta.get("n_final", 0)
+    ws_mod["K10"].value = meta.get("fiabilidad", 0) / 100
+    ws_mod["K10"].number_format = "0.0%"
+
+    # Fechas y Totales (M5 a M10)
+    ws_mod["M5"] = meta.get("pb_ini", "")
+    ws_mod["M6"] = meta.get("pb_fin", "")
     ws_mod["M7"].value = meta.get("consumo_promedio_anual", 0)
     ws_mod["M7"].number_format = fmt
     ws_mod["M8"].value = meta.get("potencial_ahorro_kwh", 0)
     ws_mod["M8"].number_format = fmt
     ws_mod["M9"].value = meta.get("potencial_ahorro_pct", 0) / 100
     ws_mod["M9"].number_format = "0.0%"
+    ws_mod["M10"].value = meta.get("meta_15", meta.get("consumo_promedio_anual", 0) * 0.15)
+    ws_mod["M10"].number_format = fmt
 
     # 1.1 TABLA LBEn MENSUAL (B16:F27)
     if df_lben is not None:
@@ -419,17 +455,36 @@ def escribir_resultados_m2(path, df_lben, df_mon, df_base_f, df_excluidos, meta,
             ws_mod.cell(row=f, column=5, value=row['lim_inf']).number_format = fmt
             ws_mod.cell(row=f, column=6, value=row['lim_sup']).number_format = fmt
 
-    # 1.2 TABLA AHORRO POTENCIAL (I16:M28)
+    # 1.2 TABLA AHORRO POTENCIAL (I16:N28) - M2 tiene 6 columnas
     if df_lben is not None:
         for i, row in df_lben.iterrows():
             f = 16 + i
-            ahorro_kwh = row['lben'] - row['min_hist']
-            ahorro_pct = (ahorro_kwh / row['lben']) if row['lben'] > 0 else 0
+            ahorro_cociente = row['lben'] - row['min_hist']
+            # Para M2, ahorro_kwh suele venir precalculado o se estima
+            # Usaremos los datos que vienen en la tabla_potenciales si están disponibles o cálculo directo
+            a_kwh = row.get('ahorro_kwh', 0) 
+            a_pct = row.get('ahorro_pct', 0) / 100
+
             ws_mod.cell(row=f, column=9, value=row['mes'])
             ws_mod.cell(row=f, column=10, value=row['lben']).number_format = fmt
             ws_mod.cell(row=f, column=11, value=row['min_hist']).number_format = fmt
-            ws_mod.cell(row=f, column=12, value=ahorro_kwh).number_format = fmt
-            ws_mod.cell(row=f, column=13, value=ahorro_pct).number_format = fmt_pct
+            ws_mod.cell(row=f, column=12, value=ahorro_cociente).number_format = fmt
+            ws_mod.cell(row=f, column=13, value=a_kwh).number_format = fmt
+            ws_mod.cell(row=f, column=14, value=a_pct).number_format = fmt_pct
+
+        # FILA 28: PROMEDIO ANUAL (Totales M2)
+        # J=LBEn, K=MinHist, L=DifCociente, M=Ahorro_kWh, N=Ahorro_%
+        lben_sum = df_lben['lben'].sum()
+        min_sum = df_lben['min_hist'].sum()
+        ws_mod["J28"].value = lben_sum; ws_mod["J28"].number_format = fmt
+        ws_mod["K28"].value = min_sum;  ws_mod["K28"].number_format = fmt
+        ws_mod["L28"].value = lben_sum - min_sum; ws_mod["L28"].number_format = fmt
+        
+        # M13 y N13 para el ahorro total en kWh y %
+        a_kwh_total = meta.get("potencial_ahorro_kwh", 0)
+        a_pct_total = meta.get("potencial_ahorro_pct", 0) / 100
+        ws_mod["M28"].value = a_kwh_total; ws_mod["M28"].number_format = fmt
+        ws_mod["N28"].value = a_pct_total; ws_mod["N28"].number_format = fmt_pct
 
     # 2. Hoja Período_Base (K8:L...)
     if df_base_f is not None:

@@ -8,10 +8,11 @@ ADN Identico a M1.
 import customtkinter as ctk
 import os
 import pandas as pd
+import numpy as np
 from tkinter import filedialog, messagebox
 from ui.theme import COLORS, FONTS, DIMS
 from core.models.m3_regresion import ejecutar_modelo_m3
-from core.io_excel import leer_excel_m1, _leer_hoja_datos_generica
+from core.io_excel import leer_excel_m1
 from openpyxl import load_workbook
 
 class M3CargaPage(ctk.CTkFrame):
@@ -79,37 +80,55 @@ class M3CargaPage(ctk.CTkFrame):
         
         try:
             # 1. Leer estructura básica (Fecha y Metadatos)
-            from core.io_excel import leer_excel_m1
             df_b, df_m, meta, errores = leer_excel_m1(path)
             
-            # 2. Releer con Pandas para capturar las 5 variables multivariable
-            from core.io_excel import _leer_hoja_datos_generica
-            
-            # Nota: self.df_base se arma a medida para captar las variables multivariable
-            # pero self.df_monitoreo puede usar la lógica genérica robusta que acabamos de mejorar
-            wb_obj = load_workbook(path, data_only=True)
-            self.df_monitoreo = _leer_hoja_datos_generica(wb_obj["Monitoreo"])
-
-            # Proceso para df_base (Multivariable)
+            # 2. Releer con Pandas de forma robusta
             xl = pd.ExcelFile(path)
-            df_full = pd.read_excel(xl, sheet_name="Período_Base", skiprows=5)
-            df_full.columns = [str(c).strip() for c in df_full.columns]
             
-            cols_lista = df_full.columns.tolist()
-            vars_cols = []
-            for i in range(4, 9):
-                if i < len(cols_lista):
-                    cname = str(cols_lista[i]).strip()
-                    if "Unnamed" not in cname and cname != "—" and not cname.startswith("—."):
-                        vars_cols.append(cname)
+            # --- PERIODO BASE ---
+            df_b_raw = pd.read_excel(xl, sheet_name="Período_Base", skiprows=5)
+            df_b_raw.columns = [str(c).strip() for c in df_b_raw.columns]
+            # Saltamos la fila 7 (index 0). Datos reales en fila 8.
+            df_b_full = df_b_raw.iloc[1:].copy()
+            
+            # --- MONITOREO ---
+            df_m_raw = pd.read_excel(xl, sheet_name="Monitoreo", skiprows=5)
+            df_m_raw.columns = [str(c).strip() for c in df_m_raw.columns]
+            df_m_full = df_m_raw.iloc[1:].copy()
 
-            col_fecha = cols_lista[1] if len(cols_lista) > 1 else "Fecha"
-            col_consumo = cols_lista[2] if len(cols_lista) > 2 else "Consumo"
+            def procesar_df_m3(df):
+                if df.empty: return pd.DataFrame(), []
+                # 1: Fecha, 2: Consumo, 12: Afectación (M)
+                col_f = df.columns[1]; col_c = df.columns[2]
+                
+                # Truncar: solo filas con consumo real
+                df_num = pd.to_numeric(df[col_c], errors='coerce').fillna(0)
+                valid = df_num[df_num > 0].index
+                if valid.empty: return pd.DataFrame(), []
+                df_t = df.loc[:valid[-1]].copy()
 
-            self.df_base = df_full[[col_fecha, col_consumo] + vars_cols].dropna(subset=[col_fecha])
-            # Filtrar df_base para que solo tenga registros con consumo (como en M1)
-            self.df_base = self.df_base[pd.to_numeric(self.df_base[col_consumo], errors='coerce') > 0].head(len(df_b))
-            self.df_base.rename(columns={col_fecha: "Fecha", col_consumo: "Consumo"}, inplace=True)
+                # Buscar Afectación (Col M es índice 12 si empezamos en A=0)
+                idx_m = 12
+                afect_col = df_t.columns[idx_m] if len(df_t.columns) > idx_m else None
+                
+                # Variables (cols 4 a 8)
+                v_cols = []
+                for i in range(4, 9):
+                    if i < len(df_t.columns):
+                        cn = str(df_t.columns[i])
+                        if "Unnamed" not in cn and "Tarifa" not in cn: v_cols.append(cn)
+
+                res_df = df_t[[col_f, col_c] + v_cols].copy()
+                if afect_col:
+                    res_df["Afectacion"] = pd.to_numeric(df_t[afect_col], errors='coerce').fillna(0)
+                else:
+                    res_df["Afectacion"] = 0.0
+
+                res_df.rename(columns={col_f: "Fecha", col_c: "Consumo"}, inplace=True)
+                return res_df, v_cols
+
+            self.df_base, vars_pb = procesar_df_m3(df_b_full)
+            self.df_monitoreo, _ = procesar_df_m3(df_m_full)
 
             self.current_path = path
             self.lbl_filename.configure(text=f"✓ {os.path.basename(path)}", text_color=COLORS.success)
@@ -119,10 +138,11 @@ class M3CargaPage(ctk.CTkFrame):
                 "m3_config": {
                     "nombre": meta["entidad"], "fuente": meta["fuente"], "unidad": meta["unidad"],
                     "zona": meta.get("zona", "Templada"), "area": meta.get("area", "---"),
-                    "vars_ind": vars_cols
+                    "vars_ind": vars_pb
                 },
-                "n_pb": len(self.df_base), "n_pr": len(self.df_monitoreo), "vars_detectadas": vars_cols,
-                "pb_ini": str(self.df_base["Fecha"].iloc[0]), "pb_fin": str(self.df_base["Fecha"].iloc[-1])
+                "n_pb": len(self.df_base), "n_pr": len(self.df_monitoreo), "vars_detectadas": vars_pb,
+                "pb_ini": str(self.df_base["Fecha"].iloc[0]) if not self.df_base.empty else "---", 
+                "pb_fin": str(self.df_base["Fecha"].iloc[-1]) if not self.df_base.empty else "---"
             })
             self._mostrar_resumen()
             

@@ -70,7 +70,10 @@ def ejecutar_modelo_m3(df_base_original, df_mon_original, target_var, feature_va
     # Pearson y p-valores individuales
     correls = []
     for var in feature_vars:
-        r, p_corr = stats.pearsonr(df_base_clean[var], df_base_clean[target_calc])
+        try:
+            r, p_corr = stats.pearsonr(df_base_clean[var], df_base_clean[target_calc])
+        except Exception:
+            r, p_corr = float('nan'), float('nan')
         correls.append({'var': var, 'r': r, 'p': p_corr})
 
     # 5. Cálculos de Potenciales

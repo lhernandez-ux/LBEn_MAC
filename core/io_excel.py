@@ -550,41 +550,62 @@ def escribir_resultados_m3(path, res, config):
     from core.models.m3_regresion import formatear_ecuacion
 
     # ── 1. Hoja Período_Base — columnas calculadas Q, R, S ──────────────────
-    # ── 1. Hoja Período_Base — columnas calculadas Q, R, S ──────────────────
     ws_base = wb["Período_Base"]
-    
-    # Creamos un mapa rápido de resultados por índice original para acceso instantáneo
+    from openpyxl.styles import Font as XlFont
+
+    # Índices de registros limpios y atípicos
+    idx_limpios   = set(res['df_base'].index)
+    idx_atipicos  = set(res.get('df_excluidos', pd.DataFrame()).index)
+
+    # Mapa de datos para registros limpios
     mapa_resultados = {}
     for idx, row in res['df_base'].iterrows():
         mapa_resultados[idx] = {
-            'pred': float(row.get('y_pred_lben', 0) or 0),
+            'pred':    float(row.get('y_pred_lben', 0) or 0),
             'consumo': float(row.get('Consumo', 0) or 0),
-            'afect': float(row.get('Afectacion', 0) or 0)
+            'afect':   float(row.get('Afectacion', 0) or 0)
         }
 
-    # Recorremos todas las filas posibles del Excel (8 a 2000)
+    # Mapa de datos para atípicos (para poder escribir su valor en Q)
+    mapa_atipicos = {}
+    for idx, row in res.get('df_excluidos', pd.DataFrame()).iterrows():
+        mapa_atipicos[idx] = {
+            'consumo': float(row.get('Consumo', 0) or 0),
+            'afect':   float(row.get('Afectacion', 0) or 0)
+        }
+
+    # Recorremos todas las filas del Excel (8 en adelante)
     for f in range(8, 2000):
-        # El índice en el DataFrame es f - 7 (si fila 8 es index 1)
-        # Pero para ser más seguros, leemos la fecha. Si no hay fecha, paramos.
-        fecha_celda = ws_base[f"B{f}"].value
+        fecha_celda = ws_base.cell(row=f, column=2).value
         if fecha_celda is None: break
-        
+
         idx_buscado = f - 7
-        
+
         if idx_buscado in mapa_resultados:
-            data = mapa_resultados[idx_buscado]
+            # Registro limpio: escribir Q, R, S en negro
+            data  = mapa_resultados[idx_buscado]
             ajust = data['consumo'] + data['afect']
             desv  = ajust - data['pred']
-            
-            _set_val(ws_base, f, 17, ajust, fmt_num) # Q
-            _set_val(ws_base, f, 18, data['pred'], fmt_num) # R
-            _set_val(ws_base, f, 19, desv, fmt_num) # S
-        else:
-            # Si NO está en resultados (es un outlier o está vacío), LIMPIAMOS Q, R, S
-            # Esto garantiza el "hueco" que pides.
-            _set_val(ws_base, f, 17, None)
-            _set_val(ws_base, f, 18, None)
-            _set_val(ws_base, f, 19, None)
+            _set_val(ws_base, f, 17, ajust,        fmt_num)  # Q
+            _set_val(ws_base, f, 18, data['pred'], fmt_num)  # R
+            _set_val(ws_base, f, 19, desv,         fmt_num)  # S
+            # Asegurar fuente normal en Q
+            try:
+                cell_q = ws_base.cell(row=f, column=17)
+                cell_q.font = XlFont(color="000000", bold=False)
+            except: pass
+
+        elif idx_buscado in mapa_atipicos:
+            # Registro atípico: escribir Q en ROJO, dejar R y S vacías
+            data  = mapa_atipicos[idx_buscado]
+            ajust = data['consumo'] + data['afect']
+            _set_val(ws_base, f, 17, ajust, fmt_num)  # Q — valor en rojo
+            try:
+                cell_q = ws_base.cell(row=f, column=17)
+                cell_q.font = XlFont(color="FF0000", bold=True)
+            except: pass
+            _set_val(ws_base, f, 18, None)  # R — vacía
+            _set_val(ws_base, f, 19, None)  # S — vacía
 
     # ── 2. Hoja Diag_Modelo ─────────────────────────────────────────────────
     ws_diag = wb["Diag_Modelo"]

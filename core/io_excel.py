@@ -506,27 +506,41 @@ def escribir_resultados_m1(path, df_lben, df_mon, df_base_f, df_excluidos, meta,
     # ── 2. Hoja Período_Base ────────────────────────────
     if df_base_f is not None and not df_base_f.empty:
         ws_base = wb["Período_Base"]
+
+        # 🔑 filas excluidas reales del Excel
         filas_excluidas = _filas_excluidas(ws_base)
-        idx_df = 0
-        df_base_tmp = df_base_f.reset_index(drop=True)
+
+        # 🔑 mapa por fecha
+        df_base_tmp = df_base_f.copy()
+        df_base_tmp["Fecha"] = df_base_tmp["Fecha"].astype(str).str.strip()
+        mapa = {row["Fecha"]: row for _, row in df_base_tmp.iterrows()}
 
         for fila_excel in range(8, 2000):
-            if fila_excel in filas_excluidas:
-                continue
             fecha = ws_base.cell(row=fila_excel, column=2).value
             if not fecha:
-                continue
-            if idx_df >= len(df_base_tmp):
+                break
+
+            fecha_str = str(fecha).strip()
+
+            # 🔴 1. SI ESTÁ EXCLUIDA → LIMPIAR Y NO ESCRIBIR
+            if fila_excel in filas_excluidas:
+                ws_base.cell(row=fila_excel, column=11).value = None
+                ws_base.cell(row=fila_excel, column=12).value = None
                 continue
 
-            row = df_base_tmp.iloc[idx_df]
-            idx_df += 1
+            # 🔴 2. SI NO EXISTE EN DF → también limpiar
+            if fecha_str not in mapa:
+                ws_base.cell(row=fila_excel, column=11).value = None
+                ws_base.cell(row=fila_excel, column=12).value = None
+                continue
 
-            ws_base.cell(row=fila_excel, column=11).value = row.get(
-                "Normalizado", 0)
+            # ✅ 3. ESCRIBIR SOLO SI ES VÁLIDA
+            row = mapa[fecha_str]
+
+            ws_base.cell(row=fila_excel, column=11).value = row.get("Normalizado", 0)
             ws_base.cell(row=fila_excel, column=11).number_format = fmt
-            ws_base.cell(row=fila_excel, column=12).value = row.get(
-                "Ajustado", 0)
+
+            ws_base.cell(row=fila_excel, column=12).value = row.get("Ajustado", 0)
             ws_base.cell(row=fila_excel, column=12).number_format = fmt
 
     # ── 3. Hoja Monitoreo ───────────────────────────────────────
@@ -698,30 +712,44 @@ def escribir_resultados_m2(path, df_lben, df_mon, df_base_f, df_excluidos, meta,
     # ── 2. Hoja Período_Base ──────────────────────────
     if df_base_f is not None and not df_base_f.empty:
         ws_base = wb["Período_Base"]
+
         filas_excluidas = _filas_excluidas(ws_base)
-        idx_df = 0
-        df_base_tmp = df_base_f.reset_index(drop=True)
+
+        df_base_tmp = df_base_f.copy()
+        df_base_tmp["Fecha"] = df_base_tmp["Fecha"].astype(str).str.strip()
+        mapa = {row["Fecha"]: row for _, row in df_base_tmp.iterrows()}
 
         for fila_excel in range(8, 2000):
-            if fila_excel in filas_excluidas:
-                continue
             fecha = ws_base.cell(row=fila_excel, column=2).value
             if not fecha:
-                continue
-            if idx_df >= len(df_base_tmp):
+                break
+
+            fecha_str = str(fecha).strip()
+
+            # 🔴 EXCLUIDA → limpiar y NO tocar
+            if fila_excel in filas_excluidas:
+                ws_base.cell(row=fila_excel, column=12).value = None
+                ws_base.cell(row=fila_excel, column=13).value = None
+                ws_base.cell(row=fila_excel, column=14).value = None
                 continue
 
-            row = df_base_tmp.iloc[idx_df]
-            idx_df += 1
+            # 🔴 no está en df → limpiar
+            if fecha_str not in mapa:
+                ws_base.cell(row=fila_excel, column=12).value = None
+                ws_base.cell(row=fila_excel, column=13).value = None
+                ws_base.cell(row=fila_excel, column=14).value = None
+                continue
 
-            ws_base.cell(row=fila_excel, column=12).value = row.get(
-                "Normalizado", 0)
+            # ✅ escribir
+            row = mapa[fecha_str]
+
+            ws_base.cell(row=fila_excel, column=12).value = row.get("Normalizado", 0)
             ws_base.cell(row=fila_excel, column=12).number_format = fmt
-            ws_base.cell(row=fila_excel, column=13).value = row.get(
-                "Ajustado", 0)
+
+            ws_base.cell(row=fila_excel, column=13).value = row.get("Ajustado", 0)
             ws_base.cell(row=fila_excel, column=13).number_format = fmt
-            ws_base.cell(row=fila_excel, column=14).value = row.get(
-                "Cociente", 0)
+
+            ws_base.cell(row=fila_excel, column=14).value = row.get("Cociente", 0)
             ws_base.cell(row=fila_excel, column=14).number_format = fmt
 
     # ── 3. Hoja Monitoreo ───────────────────────────────────────

@@ -246,9 +246,21 @@ def procesar_m2(df_base: pd.DataFrame, df_monitoreo: pd.DataFrame = None):
 
 
 def calcular_resumen_metricas_m2(df_lben, df_base_raw):
-    prom_ratio_anual = df_lben['lben'].mean()
-    suma_vars_anual = df_lben['prom_var_rel'].sum()
-    consumo_anual = prom_ratio_anual * suma_vars_anual
+    # --- CAMBIO AQUÍ: Filtrar solo meses con LBEn > 0 para el promedio ---
+    df_validos = df_lben[df_lben['lben'] > 0]
+    
+    if not df_validos.empty:
+        prom_ratio_anual = df_validos['lben'].mean()
+        prom_min_hist_anual = df_validos['min_hist'].mean()
+    else:
+        prom_ratio_anual = 0
+        prom_min_hist_anual = 0
+    # --------------------------------------------------------------------
+
+    df_validos = df_lben[df_lben['lben'] > 0].copy()
+    df_validos['consumo_mes'] = df_validos['lben'] * df_validos['prom_var_rel']
+
+    consumo_anual = df_validos['consumo_mes'].mean()
 
     df_lben['ahorro_kwh_mes'] = (
         df_lben['lben'] - df_lben['min_hist']) * df_lben['prom_var_rel']
@@ -274,13 +286,13 @@ def calcular_resumen_metricas_m2(df_lben, df_base_raw):
         ])
 
     tabla_potenciales.append([
-        "PROMEDIO ANUAL",
-        prom_ratio_anual,
-        df_lben['min_hist'].mean(),
-        prom_ratio_anual - df_lben['min_hist'].mean(),
-        ahorro_anual,
-        (ahorro_anual / consumo_anual * 100) if consumo_anual > 0 else 0
-    ])
+            "PROMEDIO ANUAL",
+            prom_ratio_anual,
+            prom_min_hist_anual, # Usar el promedio de los meses válidos
+            prom_ratio_anual - prom_min_hist_anual,
+            ahorro_anual,
+            (ahorro_anual / consumo_anual * 100) if consumo_anual > 0 else 0
+        ])
 
     return {
         "consumo_promedio_anual": consumo_anual,
@@ -288,6 +300,7 @@ def calcular_resumen_metricas_m2(df_lben, df_base_raw):
         "potencial_ahorro_pct":   (ahorro_anual / consumo_anual * 100) if consumo_anual > 0 else 0,
         "n_inicial":    n_inicial,
         "n_filtrado":   n_inicial - n_final,
+        "n_filt_man": n_exch_man,
         "n_final":      n_final,
         "fiabilidad":   (n_final / n_inicial * 100) if n_inicial > 0 else 0,
         "periodo_inicio": str(df_base_raw.iloc[0, 0]),

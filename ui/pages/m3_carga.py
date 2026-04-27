@@ -97,19 +97,19 @@ class M3CargaPage(ctk.CTkFrame):
             df_m_full = df_m_raw.iloc[1:].copy()
 
             def procesar_df_m3(df):
-                if df.empty: return pd.DataFrame(), []
-                # 1: Fecha, 2: Consumo, 12: Afectación (M)
+                if df.empty: return pd.DataFrame(), pd.DataFrame(), []
+                # 1: Fecha, 2: Consumo, 12: Afectación (M), 14: Exclusión Manual (O)
                 col_f = df.columns[1]; col_c = df.columns[2]
                 
                 # Truncar: solo filas con consumo real
                 df_num = pd.to_numeric(df[col_c], errors='coerce').fillna(0)
                 valid = df_num[df_num > 0].index
-                if valid.empty: return pd.DataFrame(), []
+                if valid.empty: return pd.DataFrame(), pd.DataFrame(), []
                 df_t = df.loc[:valid[-1]].copy()
 
-                # Buscar Afectación (Col M es índice 12 si empezamos en A=0)
-                idx_m = 12
-                afect_col = df_t.columns[idx_m] if len(df_t.columns) > idx_m else None
+                # Buscar Afectación (Col M es índice 12) y Exclusión Manual (Col O es índice 14)
+                idx_m = 12;  afect_col = df_t.columns[idx_m] if len(df_t.columns) > idx_m else None
+                idx_o = 14;  excl_col  = df_t.columns[idx_o] if len(df_t.columns) > idx_o else None
                 
                 # Variables (cols 4 a 8): excluir solo espacios vacíos (todos ceros o nulos)
                 v_cols = []
@@ -118,7 +118,6 @@ class M3CargaPage(ctk.CTkFrame):
                         cn = str(df_t.columns[i])
                         if "Unnamed" in cn or "Tarifa" in cn:
                             continue
-                        # Verificar si la columna tiene al menos un valor no-cero y no-nulo
                         col_vals = pd.to_numeric(df_t[cn], errors='coerce')
                         if col_vals.notna().any() and (col_vals != 0).any():
                             v_cols.append(cn)
@@ -129,11 +128,22 @@ class M3CargaPage(ctk.CTkFrame):
                 else:
                     res_df["Afectacion"] = 0.0
 
-                res_df.rename(columns={col_f: "Fecha", col_c: "Consumo"}, inplace=True)
-                return res_df, v_cols
+                # Marcar exclusión manual (col O)
+                if excl_col:
+                    res_df["Excluido_Manual"] = df_t[excl_col].apply(
+                        lambda x: str(x).strip().lower() == "si" if pd.notna(x) else False)
+                else:
+                    res_df["Excluido_Manual"] = False
 
-            self.df_base, vars_pb = procesar_df_m3(df_b_full)
-            self.df_monitoreo, _ = procesar_df_m3(df_m_full)
+                res_df.rename(columns={col_f: "Fecha", col_c: "Consumo"}, inplace=True)
+                
+                # Separar excluidos manuales del dataset limpio
+                df_manuales = res_df[res_df["Excluido_Manual"] == True].copy()
+                df_limpio   = res_df[res_df["Excluido_Manual"] == False].copy()
+                return df_limpio, df_manuales, v_cols
+
+            self.df_base, self.df_excl_manuales_pb, vars_pb = procesar_df_m3(df_b_full)
+            self.df_monitoreo, self.df_excl_manuales_mon, _ = procesar_df_m3(df_m_full)
 
             self.current_path = path
             self.lbl_filename.configure(text=f"✓ {os.path.basename(path)}", text_color=COLORS.success)
@@ -235,7 +245,11 @@ class M3CargaPage(ctk.CTkFrame):
     def _procesar(self):
         try:
             config = self.app.session.get("m3_config")
-            res = ejecutar_modelo_m3(self.df_base, self.df_monitoreo, "Consumo", config["vars_ind"])
+            res = ejecutar_modelo_m3(
+                self.df_base, self.df_monitoreo, "Consumo", config["vars_ind"],
+                df_excl_manuales_pb=self.df_excl_manuales_pb,
+                df_excl_manuales_mon=self.df_excl_manuales_mon
+            )
             self.app.session["results_m3"] = res
             self.app.session["excel_path"] = self.current_path
             self.app.navegar("m3_resultados")

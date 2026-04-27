@@ -6,10 +6,16 @@ from statsmodels.stats.outliers_influence import variance_inflation_factor
 from statsmodels.stats.diagnostic import het_breuschpagan
 from scipy import stats
 
-def ejecutar_modelo_m3(df_base_original, df_mon_original, target_var, feature_vars):
+def ejecutar_modelo_m3(df_base_original, df_mon_original, target_var, feature_vars,
+                       df_excl_manuales_pb=None, df_excl_manuales_mon=None):
     """
     Ejecuta la lógica completa del Modelo M3 (Regresión Multivariable).
+    df_excl_manuales_pb : registros de Período_Base con Exclusión Manual = Si
+    df_excl_manuales_mon: registros de Monitoreo con Exclusión Manual = Si
     """
+    if df_excl_manuales_pb  is None: df_excl_manuales_pb  = pd.DataFrame()
+    if df_excl_manuales_mon is None: df_excl_manuales_mon = pd.DataFrame()
+
     # Suprimir warnings de statsmodels y scipy que no afectan los resultados
     warnings.filterwarnings("ignore", category=RuntimeWarning, module="statsmodels")
     warnings.filterwarnings("ignore", message="An input array is constant")
@@ -112,6 +118,8 @@ def ejecutar_modelo_m3(df_base_original, df_mon_original, target_var, feature_va
         'df_base': df_base_clean,
         'df_mon': df_mon,
         'df_excluidos': df_excluidos,
+        'df_excl_manuales_pb':  df_excl_manuales_pb,
+        'df_excl_manuales_mon': df_excl_manuales_mon,
         'metrics': {
             'r2': model_lben.rsquared,
             'r2_adj': model_lben.rsquared_adj,

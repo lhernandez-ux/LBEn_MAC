@@ -548,10 +548,10 @@ def escribir_resultados_m3(path, res, config):
     fmt_pct = "0.0%"
 
     from core.models.m3_regresion import formatear_ecuacion
+    from openpyxl.styles import Font as XlFont
 
     # ── 1. Hoja Período_Base — columnas calculadas Q, R, S ──────────────────
     ws_base = wb["Período_Base"]
-    from openpyxl.styles import Font as XlFont
 
     # Índices de registros limpios y atípicos
     idx_limpios   = set(res['df_base'].index)
@@ -574,6 +574,14 @@ def escribir_resultados_m3(path, res, config):
             'afect':   float(row.get('Afectacion', 0) or 0)
         }
 
+    # Mapa de datos para exclusiones manuales PB (mismo trato que atípicos)
+    mapa_manuales_pb = {}
+    for idx, row in res.get('df_excl_manuales_pb', pd.DataFrame()).iterrows():
+        mapa_manuales_pb[idx] = {
+            'consumo': float(row.get('Consumo', 0) or 0),
+            'afect':   float(row.get('Afectacion', 0) or 0)
+        }
+
     # Recorremos todas las filas del Excel (8 en adelante)
     for f in range(8, 2000):
         fecha_celda = ws_base.cell(row=f, column=2).value
@@ -589,20 +597,17 @@ def escribir_resultados_m3(path, res, config):
             _set_val(ws_base, f, 17, ajust,        fmt_num)  # Q
             _set_val(ws_base, f, 18, data['pred'], fmt_num)  # R
             _set_val(ws_base, f, 19, desv,         fmt_num)  # S
-            # Asegurar fuente normal en Q
             try:
-                cell_q = ws_base.cell(row=f, column=17)
-                cell_q.font = XlFont(color="000000", bold=False)
+                ws_base.cell(row=f, column=17).font = XlFont(color="000000", bold=False)
             except: pass
 
-        elif idx_buscado in mapa_atipicos:
-            # Registro atípico: escribir Q en ROJO, dejar R y S vacías
-            data  = mapa_atipicos[idx_buscado]
+        elif idx_buscado in mapa_atipicos or idx_buscado in mapa_manuales_pb:
+            # Outlier estadístico O exclusión manual: Q en ROJO, R y S vacías
+            data = mapa_atipicos.get(idx_buscado) or mapa_manuales_pb.get(idx_buscado)
             ajust = data['consumo'] + data['afect']
-            _set_val(ws_base, f, 17, ajust, fmt_num)  # Q — valor en rojo
+            _set_val(ws_base, f, 17, ajust, fmt_num)  # Q — rojo
             try:
-                cell_q = ws_base.cell(row=f, column=17)
-                cell_q.font = XlFont(color="FF0000", bold=True)
+                ws_base.cell(row=f, column=17).font = XlFont(color="FF0000", bold=True)
             except: pass
             _set_val(ws_base, f, 18, None)  # R — vacía
             _set_val(ws_base, f, 19, None)  # S — vacía
@@ -700,15 +705,17 @@ def escribir_resultados_m3(path, res, config):
             if fecha_val:
                 fecha_fin_real = str(fecha_val)
 
-    df_excl  = res.get('df_excluidos', pd.DataFrame())
-    n_excl   = len(df_excl)
-    df_b_clean = res['df_base']
-    n_usados = len(df_b_clean)
-    fiabilidad = (n_usados / n_total * 100) if n_total > 0 else 0
+    df_excl      = res.get('df_excluidos', pd.DataFrame())
+    df_manuales  = res.get('df_excl_manuales_pb', pd.DataFrame())
+    n_excl       = len(df_excl)
+    n_manuales   = len(df_manuales)
+    df_b_clean   = res['df_base']
+    n_usados     = len(df_b_clean)
+    fiabilidad   = (n_usados / n_total * 100) if n_total > 0 else 0
 
     _set_val(ws_mod, 6,  11, n_total)
     _set_val(ws_mod, 7,  11, n_excl)
-    _set_val(ws_mod, 8,  11, 0)
+    _set_val(ws_mod, 8,  11, n_manuales)   # K8 = exclusiones manuales
     _set_val(ws_mod, 9,  11, n_usados)
     _set_val(ws_mod, 10, 11, fiabilidad, fmt_num)
 
@@ -788,6 +795,25 @@ def escribir_resultados_m3(path, res, config):
                 ws_mon.cell(row=fila_excel, column=c_idx).value = None
             continue
 
+        # Verificar Exclusión Manual en col O (columna 15)
+        excl_raw = ws_mon.cell(row=fila_excel, column=15).value
+        es_excluido_manual = str(excl_raw).strip().lower() == "si" if excl_raw else False
+
+        if es_excluido_manual:
+            # R en ROJO, S:AB vacíos, CUSUM pausa (no acumula este mes)
+            R_excl = consumo_r + afect_r
+            _set_val(ws_mon, fila_excel, 18, R_excl, fmt_num)
+            try: ws_mon.cell(row=fila_excel, column=18).font = XlFont(color="FF0000", bold=True)
+            except: pass
+            for c_idx in range(19, 29):   # S (19) hasta AB (28)
+                ws_mon.cell(row=fila_excel, column=c_idx).value = None
+            # Actualizar año para reinicio de enero pero NO acumular CUSUM
+            año_fila = _extraer_año_local(fecha_raw)
+            if año_fila is not None and año_fila != año_actual:
+                cusum_acum = 0.0
+                año_actual = año_fila
+            continue
+
         # CUSUM anual: reiniciar al cambiar de año
         año_fila = _extraer_año_local(fecha_raw)
         if año_fila is not None and año_fila != año_actual:
@@ -809,17 +835,19 @@ def escribir_resultados_m3(path, res, config):
         AB = V * factor_r                    # AB = V × K
 
         # --- ESCRITURA SEGURA ---
-        _set_val(ws_mon, fila_excel, 18, R, fmt_num) # R
-        _set_val(ws_mon, fila_excel, 19, S, fmt_num) # S
-        _set_val(ws_mon, fila_excel, 20, T, fmt_num) # T
-        _set_val(ws_mon, fila_excel, 21, U / 100, fmt_pct) # U
-        _set_val(ws_mon, fila_excel, 22, V, fmt_num) # V
-        _set_val(ws_mon, fila_excel, 23, W / 100, fmt_pct) # W
-        _set_val(ws_mon, fila_excel, 24, X / 100, fmt_pct) # X
-        _set_val(ws_mon, fila_excel, 25, Y, fmt_num) # Y
-        _set_val(ws_mon, fila_excel, 26, Z, fmt_num) # Z
-        _set_val(ws_mon, fila_excel, 27, AA, fmt_num) # AA
-        _set_val(ws_mon, fila_excel, 28, AB, fmt_num) # AB
+        _set_val(ws_mon, fila_excel, 18, R, fmt_num)        # R
+        try: ws_mon.cell(row=fila_excel, column=18).font = XlFont(color="000000", bold=False)
+        except: pass
+        _set_val(ws_mon, fila_excel, 19, S, fmt_num)        # S
+        _set_val(ws_mon, fila_excel, 20, T, fmt_num)        # T
+        _set_val(ws_mon, fila_excel, 21, U / 100, fmt_pct)  # U
+        _set_val(ws_mon, fila_excel, 22, V, fmt_num)        # V
+        _set_val(ws_mon, fila_excel, 23, W / 100, fmt_pct)  # W
+        _set_val(ws_mon, fila_excel, 24, X / 100, fmt_pct)  # X
+        _set_val(ws_mon, fila_excel, 25, Y, fmt_num)        # Y
+        _set_val(ws_mon, fila_excel, 26, Z, fmt_num)        # Z
+        _set_val(ws_mon, fila_excel, 27, AA, fmt_num)       # AA
+        _set_val(ws_mon, fila_excel, 28, AB, fmt_num)       # AB
 
     try:
         wb.save(path)

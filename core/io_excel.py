@@ -763,8 +763,9 @@ def escribir_resultados_m3(path, res, config):
     cusum_acum = 0.0
     año_actual = None
     df_mon_reset = df_mon.reset_index(drop=True) if not df_mon.empty else pd.DataFrame()
+    j = 0  # Índice de df_mon_reset — solo avanza en filas no excluidas manualmente
 
-    for i in range(0, max(len(df_mon_reset), 2000)):
+    for i in range(0, 2000):
         fila_excel = 8 + i
 
         # Leer consumo de col C directamente del workbook (usuario lo escribe)
@@ -786,25 +787,13 @@ def escribir_resultados_m3(path, res, config):
         tarifa_r = _clean_num(tarifa_raw)
         factor_r = _clean_num(factor_raw)
 
-        # LBEn viene del df_mon calculado por el motor de regresión
-        lben_r = None
-        if not df_mon_reset.empty and i < len(df_mon_reset):
-            lben_raw = df_mon_reset.iloc[i].get('lben_mes', None)
-            if lben_raw is not None and not pd.isna(lben_raw):
-                lben_r = float(lben_raw)
-
-        # Si no hay LBEn calculado para este mes, dejamos la fila vacía en resultados
-        if lben_r is None:
-            for c_idx in range(18, 29): # R (18) hasta AB (28)
-                ws_mon.cell(row=fila_excel, column=c_idx).value = None
-            continue
-
-        # Verificar Exclusión Manual en col O (columna 15)
+        # ── Verificar Exclusión Manual ANTES de leer df_mon (evita corrimiento) ──
         excl_raw = ws_mon.cell(row=fila_excel, column=15).value
         es_excluido_manual = str(excl_raw).strip().lower() == "si" if excl_raw else False
 
         if es_excluido_manual:
             # R en ROJO, S:AB vacíos, CUSUM pausa (no acumula este mes)
+            # j NO avanza — este mes no consume posición en df_mon_reset
             R_excl = consumo_r + afect_r
             _set_val(ws_mon, fila_excel, 18, R_excl, fmt_num)
             try: ws_mon.cell(row=fila_excel, column=18).font = XlFont(color="FF0000", bold=True)
@@ -816,6 +805,20 @@ def escribir_resultados_m3(path, res, config):
             if año_fila is not None and año_fila != año_actual:
                 cusum_acum = 0.0
                 año_actual = año_fila
+            continue
+
+        # LBEn viene del df_mon: usar j (no i) para evitar corrimiento
+        lben_r = None
+        if not df_mon_reset.empty and j < len(df_mon_reset):
+            lben_raw = df_mon_reset.iloc[j].get('lben_mes', None)
+            if lben_raw is not None and not pd.isna(lben_raw):
+                lben_r = float(lben_raw)
+        j += 1  # Avanzar j solo después de leer una fila no excluida
+
+        # Si no hay LBEn calculado para este mes, dejamos la fila vacía en resultados
+        if lben_r is None:
+            for c_idx in range(18, 29): # R (18) hasta AB (28)
+                ws_mon.cell(row=fila_excel, column=c_idx).value = None
             continue
 
         # CUSUM anual: reiniciar al cambiar de año
@@ -859,5 +862,3 @@ def escribir_resultados_m3(path, res, config):
     except Exception as e:
         print(f"Error guardando Excel M3: {e}")
         return False
-
-

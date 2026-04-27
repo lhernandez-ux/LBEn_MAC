@@ -128,6 +128,14 @@ class M3CargaPage(ctk.CTkFrame):
                 else:
                     res_df["Afectacion"] = 0.0
 
+                # Tarifa (col J = índice 9) y Factor Emisión (col K = índice 10) para cálculos UI
+                idx_j = 9;  tarifa_col = df_t.columns[idx_j]  if len(df_t.columns) > idx_j  else None
+                idx_k = 10; factor_col = df_t.columns[idx_k] if len(df_t.columns) > idx_k else None
+                if tarifa_col:
+                    res_df["Tarifa"]         = pd.to_numeric(df_t[tarifa_col], errors='coerce').fillna(0)
+                if factor_col:
+                    res_df["Factor_Emision"] = pd.to_numeric(df_t[factor_col], errors='coerce').fillna(0)
+
                 # Marcar exclusión manual (col O)
                 if excl_col:
                     res_df["Excluido_Manual"] = df_t[excl_col].apply(

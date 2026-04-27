@@ -501,16 +501,14 @@ class M3ResultadosPage(ctk.CTkFrame):
             ctk.CTkLabel(scroll, text="No hay datos válidos de monitoreo.", font=(FONTS.family, 14)).pack(pady=50)
             return
 
-        col_tarifa = col_factor = None
-        for c in dfm.columns:
-            cl = c.lower()
-            if "tarifa" in cl: col_tarifa = c
-            if "factor" in cl and "emisi" in cl: col_factor = c
+        col_tarifa = "Tarifa"         if "Tarifa"         in dfm.columns else None
+        col_factor = "Factor_Emision" if "Factor_Emision" in dfm.columns else None
 
         dfm["Eco_Mes"]  = dfm["Desemp"] * (dfm[col_tarifa].apply(_clean_val) if col_tarifa else 0)
         dfm["Amb_Mes"]  = dfm["Desemp"] * (dfm[col_factor].apply(_clean_val) if col_factor else 0)
-        dfm["Eco_Acum"] = dfm["Eco_Mes"].cumsum()
-        dfm["Amb_Acum"] = dfm["Amb_Mes"].cumsum()
+        # Acumulados: CUSUM * tarifa/factor (no cumsum de métrico mensual)
+        dfm["Eco_Acum"] = dfm["CUSUM"]  * (dfm[col_tarifa].apply(_clean_val) if col_tarifa else 0)
+        dfm["Amb_Acum"] = dfm["CUSUM"]  * (dfm[col_factor].apply(_clean_val) if col_factor else 0)
 
         # ── Tabla ──
         header = ctk.CTkFrame(scroll, fg_color="transparent")
@@ -565,22 +563,22 @@ class M3ResultadosPage(ctk.CTkFrame):
         for _, row in dfm.iterrows():
             rf = ctk.CTkFrame(v_scroll, fg_color="transparent")
             rf.pack(fill="x")
-            av_pot_val = (row['CUSUM']/pot_anual)*100*-1 if pot_anual != 0 else 0
-            av_15_val  = (row['CUSUM']/(pot_anual/0.15*0.15))*100*-1 if pot_anual != 0 else 0 # Dummy calculation matching others if needed
-            
-            # Nota: El M3 original tenía menos columnas en la UI. Las completaremos para consistencia.
-            # Pero por ahora solo arreglaremos las que están para no romper el mapeo de 'vals'.
+            meta_anual = self.res['potenciales']['prom_real'] * 12 * 0.15
+            av_pot_val = (row['CUSUM'] / pot_anual)  * 100 * -1 if pot_anual  != 0 else 0
+            av_15_val  = (row['CUSUM'] / meta_anual) * 100 * -1 if meta_anual != 0 else 0
             vals = [
                 row['FechaStr'],
                 f"{row['Ajustado']:,.0f}",
                 f"{row['lben_mes']:,.0f}",
                 f"{row['Desemp']:,.0f}",
-                f"{row['Desemp_Pct'] if 'Desemp_Pct' in row else (row['Desemp']/row['lben_mes']*100 if row['lben_mes']>0 else 0):,.1f}", # Sin %
+                f"{row['Desemp']/row['lben_mes']*100 if row['lben_mes']>0 else 0:,.1f}",
                 f"{row['CUSUM']:,.0f}",
-                f"{av_pot_val:.1f}", # Sin %
-                f"{av_pot_val*0.5:.1f}", # Placeholder para Avance 15% si no está calculado explícitamente en M3
-                f"{-row['Eco_Mes']:,.0f}", f"{-row['Eco_Acum']:,.0f}",
-                f"{-row['Amb_Mes']:,.1f}",  f"{-row['Amb_Acum']:,.1f}",
+                f"{av_pot_val:.1f}",
+                f"{av_15_val:.1f}",
+                f"{-row['Eco_Mes']:,.0f}",
+                f"{-row['Eco_Acum']:,.0f}",
+                f"{-row['Amb_Mes']:,.1f}",
+                f"{-row['Amb_Acum']:,.1f}",
             ]
             for i, v in enumerate(vals):
                 color = (COLORS.success if i == 3 and row['Desemp'] <= 0

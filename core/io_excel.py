@@ -766,7 +766,19 @@ def escribir_resultados_m2(path, df_lben, df_mon, df_base_f, df_excluidos, meta,
     wb.save(path)
     return True
 
-
+def _set_val(ws, r, c, val, fmt=None):
+    """Escribe en una celda de forma segura, ignorando si es una celda combinada hija."""
+    from openpyxl.cell.cell import MergedCell
+    try:
+        if isinstance(c, str):
+            cell = ws[c]
+        else:
+            cell = ws.cell(row=r, column=c)
+        
+        if isinstance(cell, MergedCell): return
+        cell.value = val
+        if fmt: cell.number_format = fmt
+    except: pass
 def escribir_resultados_m3(path, res, config):
     """
     Escribe resultados del Modelo M3 en la plantilla Excel.
@@ -779,101 +791,112 @@ def escribir_resultados_m3(path, res, config):
     fmt_pct = "0.0%"
 
     from core.models.m3_regresion import formatear_ecuacion
+    from openpyxl.styles import Font as XlFont
 
     # ── 1. Hoja Período_Base — columnas calculadas Q, R, S ──────────────────
     ws_base = wb["Período_Base"]
-    df_b = res['df_base'].reset_index(drop=True)
-    for i, row in df_b.iterrows():
-        f = 8 + i
-        consumo = float(row.get('Consumo', 0) or 0)
-        afect = float(row.get('Afectacion', 0) or 0)
-        pred = float(row.get('y_pred_lben', 0) or 0)
-        ajust = consumo + afect
-        desv = ajust - pred
-        ws_base[f"Q{f}"].value = ajust
-        ws_base[f"Q{f}"].number_format = fmt_num
-        ws_base[f"R{f}"].value = pred
-        ws_base[f"R{f}"].number_format = fmt_num
-        ws_base[f"S{f}"].value = desv
-        ws_base[f"S{f}"].number_format = fmt_num
+
+    # Índices de registros limpios y atípicos
+    idx_limpios   = set(res['df_base'].index)
+    idx_atipicos  = set(res.get('df_excluidos', pd.DataFrame()).index)
+
+    # Mapa de datos para registros limpios
+    mapa_resultados = {}
+    for idx, row in res['df_base'].iterrows():
+        mapa_resultados[idx] = {
+            'pred':    float(row.get('y_pred_lben', 0) or 0),
+            'consumo': float(row.get('Consumo', 0) or 0),
+            'afect':   float(row.get('Afectacion', 0) or 0)
+        }
+
+    # Mapa de datos para atípicos (para poder escribir su valor en Q)
+    mapa_atipicos = {}
+    for idx, row in res.get('df_excluidos', pd.DataFrame()).iterrows():
+        mapa_atipicos[idx] = {
+            'consumo': float(row.get('Consumo', 0) or 0),
+            'afect':   float(row.get('Afectacion', 0) or 0)
+        }
+
+    # Mapa de datos para exclusiones manuales PB (mismo trato que atípicos)
+    mapa_manuales_pb = {}
+    for idx, row in res.get('df_excl_manuales_pb', pd.DataFrame()).iterrows():
+        mapa_manuales_pb[idx] = {
+            'consumo': float(row.get('Consumo', 0) or 0),
+            'afect':   float(row.get('Afectacion', 0) or 0)
+        }
+
+    # Recorremos todas las filas del Excel (8 en adelante)
+    for f in range(8, 2000):
+        fecha_celda = ws_base.cell(row=f, column=2).value
+        if fecha_celda is None: break
+
+        idx_buscado = f - 7
+
+        if idx_buscado in mapa_resultados:
+            # Registro limpio: escribir Q, R, S en negro
+            data  = mapa_resultados[idx_buscado]
+            ajust = data['consumo'] + data['afect']
+            desv  = ajust - data['pred']
+            _set_val(ws_base, f, 17, ajust,        fmt_num)  # Q
+            _set_val(ws_base, f, 18, data['pred'], fmt_num)  # R
+            _set_val(ws_base, f, 19, desv,         fmt_num)  # S
+            try:
+                ws_base.cell(row=f, column=17).font = XlFont(color="000000", bold=False)
+            except: pass
+
+        elif idx_buscado in mapa_atipicos or idx_buscado in mapa_manuales_pb:
+            # Outlier estadístico O exclusión manual: Q en ROJO, R y S vacías
+            data = mapa_atipicos.get(idx_buscado) or mapa_manuales_pb.get(idx_buscado)
+            ajust = data['consumo'] + data['afect']
+            _set_val(ws_base, f, 17, ajust, fmt_num)  # Q — rojo
+            try:
+                ws_base.cell(row=f, column=17).font = XlFont(color="FF0000", bold=True)
+            except: pass
+            _set_val(ws_base, f, 18, None)  # R — vacía
+            _set_val(ws_base, f, 19, None)  # S — vacía
 
     # ── 2. Hoja Diag_Modelo ─────────────────────────────────────────────────
     ws_diag = wb["Diag_Modelo"]
     m = res['metrics']
 
     # 2a. Resumen estadístico global (col C, filas 7-11)
-    estadisticos = {
-        "C7":  m['r2'],
-        "C8":  m['r2_adj'],
-        "C9":  m['rmse'],
-        "C10": m['cv_rmse'],
-        "C11": m['f_pval'],
-    }
-    for cell, val in estadisticos.items():
-        ws_diag[cell].value = val
-        ws_diag[cell].number_format = fmt_num
+    _set_val(ws_diag, 7,  3, m['r2'],      fmt_num)
+    _set_val(ws_diag, 8,  3, m['r2_adj'],  fmt_num)
+    _set_val(ws_diag, 9,  3, m['rmse'],    fmt_num)
+    _set_val(ws_diag, 10, 3, m['cv_rmse'], fmt_num)
+    _set_val(ws_diag, 11, 3, m['f_pval'],  fmt_num)
 
     # 2b. Tabla de coeficientes (filas 15-20)
-    # B15=Intercepto(β₀), B16=Variable1... son labels fijos → solo valores en C,D,E,F
     ct = res['coef_table']
     for i in range(len(ct['vars'])):
         f = 15 + i
-        ws_diag[f"C{f}"].value = ct['betas'][i]
-        ws_diag[f"C{f}"].number_format = fmt_num
-        ws_diag[f"D{f}"].value = ct['std_err'][i]
-        ws_diag[f"D{f}"].number_format = fmt_num
-        ws_diag[f"E{f}"].value = ct['p_vals'][i]
-        ws_diag[f"E{f}"].number_format = fmt_num
+        _set_val(ws_diag, f, 3, ct['betas'][i],   fmt_num)
+        _set_val(ws_diag, f, 4, ct['std_err'][i], fmt_num)
+        _set_val(ws_diag, f, 5, ct['p_vals'][i],  fmt_num)
         vif_val = ct['vif'][i]
         try:
-            if vif_val is not None and not np.isnan(float(vif_val)):
-                celda_vif = ws_diag[f"F{f}"]
-                celda_vif.value = vif_val
-                celda_vif.number_format = fmt_num
+            if vif_val is not None and not np.isinf(float(vif_val)) and not np.isnan(float(vif_val)):
+                _set_val(ws_diag, f, 6, vif_val, fmt_num)
+        except: pass
 
-                # Alerta visual si VIF > 10 (Color Rojo)
-                if float(vif_val) > 10:
-                    celda_vif.font = Font(color="FF0000", bold=True)
-                else:
-                    celda_vif.font = Font(color="000000", bold=False)
-        except (TypeError, ValueError):
-            pass
-
-    # 2c. Ecuación LBEn en B21 (combinada B21:F21)
-    ws_diag["B21"].value = formatear_ecuacion(
-        res['model_lben'], config['vars_ind'])
+    # 2c. Ecuación LBEn en B21
+    _set_val(ws_diag, 21, 2, formatear_ecuacion(res['model_lben'], config['vars_ind']))
 
     # 2d. Correlaciones de Pearson (filas 26-30)
     correls = res.get('correls', [])
-    grado_labels = {0.9: "Fuerte", 0.7: "Moderado",
-                    0.5: "Débil", 0.0: "Muy débil"}
     for i, cor in enumerate(correls):
         f = 26 + i
-        r_val = abs(cor['r'])
-        grado = next((v for k, v in sorted(grado_labels.items(),
-                     reverse=True) if r_val >= k), "Muy débil")
-        ws_diag[f"C{f}"].value = cor['r']
-        ws_diag[f"C{f}"].number_format = fmt_num
-        ws_diag[f"D{f}"].value = cor['p']
-        ws_diag[f"D{f}"].number_format = fmt_num
-        ws_diag[f"E{f}"].value = grado
+        _set_val(ws_diag, f, 3, cor['r'], fmt_num)
+        _set_val(ws_diag, f, 4, cor['p'], fmt_num)
+        # El grado de influencia (col E) suele ser texto
+        r_abs = abs(cor['r'])
+        grado = "Fuerte" if r_abs >= 0.8 else "Moderada" if r_abs >= 0.5 else "Débil"
+        _set_val(ws_diag, f, 5, grado)
 
     # 2e. Breusch-Pagan (fila 36)
-    ws_diag["D36"].value = m['bp_pval']
-    ws_diag["D36"].number_format = fmt_num
-    ws_diag["E36"].value = "Varianza constante" if m['bp_pval'] > 0.05 else "Heterocedasticidad detectada"
+    _set_val(ws_diag, 36, 4, m['bp_pval'], fmt_num)
+    _set_val(ws_diag, 36, 5, "Varianza constante" if m['bp_pval'] > 0.05 else "Heterocedasticidad")
 
-    # 2f. Tabla de datos excluidos estadísticamente (B30:D en adelante)
-    # Plantilla: B27=título, B28=descripción, B29/D29=cabeceras, B30+=datos
-    df_excl = res.get('df_excluidos', pd.DataFrame())
-    if not df_excl.empty:
-        df_excl = df_excl.reset_index(drop=True)
-        for i, row in df_excl.iterrows():
-            f = 30 + i
-            ws_diag[f"B{f}"].value = str(row.get("Fecha", ""))
-            ws_diag[f"D{f}"].value = float(pd.to_numeric(
-                row.get("Consumo", 0), errors='coerce') or 0)
-            ws_diag[f"D{f}"].number_format = fmt_num
 
     # ── 3. Hoja Modelo_LBEn ─────────────────────────────────────────────────
     # Mapa confirmado por inspección de plantilla:
@@ -884,26 +907,28 @@ def escribir_resultados_m3(path, res, config):
     p = res['potenciales']
 
     # Datos del proyecto (columna D)
-    ws_mod["D5"] = config.get("nombre", "")
-    ws_mod["D6"] = config.get("fuente", "")
-    ws_mod["D7"] = config.get("unidad", "")
-    ws_mod["D8"] = config.get("zona",   "")
-    ws_mod["D9"] = config.get("area",   "No disponible")
+    _set_val(ws_mod, 5, 4, config.get("nombre", ""))
+    _set_val(ws_mod, 6, 4, config.get("fuente", ""))
+    _set_val(ws_mod, 7, 4, config.get("unidad", ""))
+    _set_val(ws_mod, 8, 4, config.get("zona",   ""))
+    _set_val(ws_mod, 9, 4, config.get("area",   "---"))
 
-    # Variables independientes (D10-D14)
+    # Variables independientes: etiquetas en B10:B14, nombres en D10:D14
     vars_ind = config.get("vars_ind", [])
     for i in range(5):
-        ws_mod[f"D{10+i}"].value = vars_ind[i] if i < len(vars_ind) else ""
+        _set_val(ws_mod, 10+i, 2, f"Variable {i+1}")
+        _set_val(ws_mod, 10+i, 4, vars_ind[i] if i < len(vars_ind) else "")
 
-    # Métricas (columna K, filas 6-10)
-    # K6: contar directamente en el Excel (col C = Consumo), no desde los DataFrames
+
+    # Métricas (K6-K10)
+    # Contar directamente en el Excel (col C = Consumo)
     ws_pb_chk = wb["Período_Base"]
     n_total = 0
     fecha_ini_real = ""
     fecha_fin_real = ""
     for r in range(8, 2000):
         consumo_val = ws_pb_chk.cell(row=r, column=3).value   # Col C = Consumo
-        fecha_val = ws_pb_chk.cell(row=r, column=2).value   # Col B = Fecha
+        fecha_val   = ws_pb_chk.cell(row=r, column=2).value   # Col B = Fecha
         if consumo_val is None and fecha_val is None:
             break
         if consumo_val is not None:
@@ -913,50 +938,50 @@ def escribir_resultados_m3(path, res, config):
             if fecha_val:
                 fecha_fin_real = str(fecha_val)
 
-    df_excl = res.get('df_excluidos', pd.DataFrame())
-    n_excl = len(df_excl)
-    n_usados = len(df_b)
-    fiabilidad = (n_usados / n_total *
-                  100) if n_total > 0 else 0  # K9/K6 × 100
+    df_excl      = res.get('df_excluidos', pd.DataFrame())
+    df_manuales  = res.get('df_excl_manuales_pb', pd.DataFrame())
+    n_excl       = len(df_excl)
+    n_manuales   = len(df_manuales)
+    df_b_clean   = res['df_base']
+    n_usados     = len(df_b_clean)
+    fiabilidad   = (n_usados / n_total * 100) if n_total > 0 else 0
 
-    ws_mod["K6"].value = n_total
-    ws_mod["K7"].value = n_excl
-    ws_mod["K8"].value = 0          # filtrado manual (no implementado)
-    ws_mod["K9"].value = n_usados
-    ws_mod["K10"].value = round(fiabilidad, 2)
-    ws_mod["K10"].number_format = fmt_num
+    _set_val(ws_mod, 6,  11, n_total)
+    _set_val(ws_mod, 7,  11, n_excl)
+    _set_val(ws_mod, 8,  11, n_manuales)   # K8 = exclusiones manuales
+    _set_val(ws_mod, 9,  11, n_usados)
+    _set_val(ws_mod, 10, 11, fiabilidad, fmt_num)
 
-    # Período base (inicio)
-    ws_mod["M5"].value = fecha_ini_real
-    ws_mod["M6"].value = fecha_fin_real                    # Período base (fin)
-    # Consumo promedio anual (kWh)
-    ws_mod["M7"].value = p['prom_real'] * 12
-    ws_mod["M7"].number_format = fmt_num
-    # Potencial ahorro anual (kWh)
-    ws_mod["M8"].value = p['ahorro_kwh'] * 12
-    ws_mod["M8"].number_format = fmt_num
-    ws_mod["M9"].value = p['ahorro_pct'] / \
-        100             # Potencial ahorro (%)
-    ws_mod["M9"].number_format = fmt_pct
-    # Meta 15% anual (kWh) — Ley 2294/2023
-    ws_mod["M10"].value = p['prom_real'] * 12 * 0.15
-    ws_mod["M10"].number_format = fmt_num
+    # Potenciales (M5-M10)
+    _set_val(ws_mod, 5, 13, fecha_ini_real)
+    _set_val(ws_mod, 6, 13, fecha_fin_real)
+    _set_val(ws_mod, 7, 13, p['prom_real'] * 12,  fmt_num)
+    _set_val(ws_mod, 8, 13, p['ahorro_kwh'] * 12, fmt_num)
+    _set_val(ws_mod, 9, 13, p['ahorro_pct'] / 100, fmt_pct)
+    _set_val(ws_mod, 10, 13, p['prom_real'] * 12 * 0.15, fmt_num)
 
-    # Tabla LB y Ahorro Potencial (columna D, filas 17-23)
-    ws_mod["D17"].value = formatear_ecuacion(
-        res['model_lben'], config['vars_ind'])
-    ws_mod["D18"].value = formatear_ecuacion(
-        res['model_lmen'], config['vars_ind'])
-    ws_mod["D19"].value = p['prom_real']
-    ws_mod["D19"].number_format = fmt_num
-    ws_mod["D20"].value = p['prom_lben']
-    ws_mod["D20"].number_format = fmt_num
-    ws_mod["D21"].value = p['prom_lmen']
-    ws_mod["D21"].number_format = fmt_num
-    ws_mod["D22"].value = p['ahorro_kwh']
-    ws_mod["D22"].number_format = fmt_num
-    ws_mod["D23"].value = p['ahorro_pct'] / 100
-    ws_mod["D23"].number_format = fmt_pct
+    # Tabla resumen (D17-D23)
+    _set_val(ws_mod, 17, 4, formatear_ecuacion(res['model_lben'], config['vars_ind']))
+    _set_val(ws_mod, 18, 4, formatear_ecuacion(res['model_lmen'], config['vars_ind']))
+    _set_val(ws_mod, 19, 4, p['prom_real'],   fmt_num)
+    _set_val(ws_mod, 20, 4, p['prom_lben'],   fmt_num)
+    _set_val(ws_mod, 21, 4, p['prom_lmen'],   fmt_num)
+    _set_val(ws_mod, 22, 4, p['ahorro_kwh'],  fmt_num)
+    _set_val(ws_mod, 23, 4, p['ahorro_pct'] / 100, fmt_pct)
+
+    # Tabla de excluidos en Modelo_LBEn (B30:D) — estadísticos + manuales
+    # Unificar ambas listas (estadísticos primero, luego manuales)
+    df_excl_stat = res.get('df_excluidos', pd.DataFrame()).copy()
+    df_excl_man  = res.get('df_excl_manuales_pb', pd.DataFrame()).copy()
+    if not df_excl_stat.empty: df_excl_stat['_tipo'] = 'Estadístico'
+    if not df_excl_man.empty:  df_excl_man['_tipo']  = 'Manual'
+    df_todos_excl = pd.concat([df_excl_stat, df_excl_man], ignore_index=True)
+    for i, row in df_todos_excl.iterrows():
+        fila_excl = 30 + i
+        _set_val(ws_mod, fila_excl, 2, str(row.get('Fecha', '')))
+        _set_val(ws_mod, fila_excl, 4,
+                 float(pd.to_numeric(row.get('Consumo', 0), errors='coerce') or 0), fmt_num)
+
 
     # ── 4. Hoja Monitoreo — columnas calculadas R a AB ──────────────────────
     # REGLA: solo calcular filas donde hay consumo en col C.
@@ -965,7 +990,7 @@ def escribir_resultados_m3(path, res, config):
     ws_mon = wb["Monitoreo"]
     df_mon = res.get('df_mon', pd.DataFrame())
 
-    pot_anual = p['ahorro_kwh'] * 12
+    pot_anual  = p['ahorro_kwh'] * 12
     meta_anual = p['prom_real'] * 12 * 0.15
 
     def _extraer_año_local(fecha_val):
@@ -980,39 +1005,64 @@ def escribir_resultados_m3(path, res, config):
 
     cusum_acum = 0.0
     año_actual = None
-    df_mon_reset = df_mon.reset_index(
-        drop=True) if not df_mon.empty else pd.DataFrame()
+    df_mon_reset = df_mon.reset_index(drop=True) if not df_mon.empty else pd.DataFrame()
+    j = 0  # Índice de df_mon_reset — solo avanza en filas no excluidas manualmente
 
-    for i in range(0, max(len(df_mon_reset), 2000)):
+    for i in range(0, 2000):
         fila_excel = 8 + i
 
         # Leer consumo de col C directamente del workbook (usuario lo escribe)
-        consumo_raw = ws_mon.cell(
-            row=fila_excel, column=3).value  # C = Consumo_kWh
-        # if consumo_raw is None:
-        # break  # No más datos → stop
+        consumo_raw = ws_mon.cell(row=fila_excel, column=3).value  # C = Consumo_kWh
+        if consumo_raw is None:
+            break  # No más datos → stop
 
         consumo_r = _clean_num(consumo_raw)
         if consumo_r <= 0:
             continue  # Fila sin consumo real → saltar
 
         # Leer datos del usuario directamente del workbook
-        fecha_raw = ws_mon.cell(row=fila_excel, column=2).value   # B = Fecha
-        afect_raw = ws_mon.cell(
-            row=fila_excel, column=13).value  # M = Afectación NR
+        fecha_raw  = ws_mon.cell(row=fila_excel, column=2).value   # B = Fecha
+        afect_raw  = ws_mon.cell(row=fila_excel, column=13).value  # M = Afectación NR
         tarifa_raw = ws_mon.cell(row=fila_excel, column=10).value  # J = Tarifa
-        factor_raw = ws_mon.cell(
-            row=fila_excel, column=11).value  # K = Factor Emisión
+        factor_raw = ws_mon.cell(row=fila_excel, column=11).value  # K = Factor Emisión
 
-        afect_r = _clean_num(afect_raw)
+        afect_r  = _clean_num(afect_raw)
         tarifa_r = _clean_num(tarifa_raw)
         factor_r = _clean_num(factor_raw)
 
-        # LBEn viene del df_mon calculado por el motor de regresión
-        lben_r = 0.0
-        if not df_mon_reset.empty and i < len(df_mon_reset):
-            lben_raw = df_mon_reset.iloc[i].get('lben_mes', 0)
-            lben_r = float(pd.to_numeric(lben_raw, errors='coerce') or 0)
+        # ── Verificar Exclusión Manual ANTES de leer df_mon (evita corrimiento) ──
+        excl_raw = ws_mon.cell(row=fila_excel, column=15).value
+        es_excluido_manual = str(excl_raw).strip().lower() == "si" if excl_raw else False
+
+        if es_excluido_manual:
+            # R en ROJO, S:AB vacíos, CUSUM pausa (no acumula este mes)
+            # j NO avanza — este mes no consume posición en df_mon_reset
+            R_excl = consumo_r + afect_r
+            _set_val(ws_mon, fila_excel, 18, R_excl, fmt_num)
+            try: ws_mon.cell(row=fila_excel, column=18).font = XlFont(color="FF0000", bold=True)
+            except: pass
+            for c_idx in range(19, 29):   # S (19) hasta AB (28)
+                ws_mon.cell(row=fila_excel, column=c_idx).value = None
+            # Actualizar año para reinicio de enero pero NO acumular CUSUM
+            año_fila = _extraer_año_local(fecha_raw)
+            if año_fila is not None and año_fila != año_actual:
+                cusum_acum = 0.0
+                año_actual = año_fila
+            continue
+
+        # LBEn viene del df_mon: usar j (no i) para evitar corrimiento
+        lben_r = None
+        if not df_mon_reset.empty and j < len(df_mon_reset):
+            lben_raw = df_mon_reset.iloc[j].get('lben_mes', None)
+            if lben_raw is not None and not pd.isna(lben_raw):
+                lben_r = float(lben_raw)
+        j += 1  # Avanzar j solo después de leer una fila no excluida
+
+        # Si no hay LBEn calculado para este mes, dejamos la fila vacía en resultados
+        if lben_r is None:
+            for c_idx in range(18, 29): # R (18) hasta AB (28)
+                ws_mon.cell(row=fila_excel, column=c_idx).value = None
+            continue
 
         # CUSUM anual: reiniciar al cambiar de año
         año_fila = _extraer_año_local(fecha_raw)
@@ -1023,41 +1073,31 @@ def escribir_resultados_m3(path, res, config):
         # Cálculos según especificación:
         R = consumo_r + afect_r              # R = C + M
         S = lben_r                           # S = LBEn mes (modelo)
-        # T = R - S (negativo=ahorro, positivo=sobreconsumo)
-        T = R - S
+        T = R - S                            # T = R - S (negativo=ahorro, positivo=sobreconsumo)
         U = (T / S * 100) if S > 0 else 0   # U = T/S × 100 (%)
         cusum_acum += T                      # V acumula T, reinicia cada año
         V = cusum_acum
-        W = (V / pot_anual * 100 * -1) if pot_anual != 0 else 0  # W = V/M8×100×-1
-        # X = V/M10×100×-1
-        X = (V / meta_anual * 100 * -1) if meta_anual != 0 else 0
-        Y = T * tarifa_r                    # Y = T × J
-        Z = V * tarifa_r                    # Z = V × J
+        W = (V / pot_anual  * 100 * -1) if pot_anual  != 0 else 0  # W = V/M8×100×-1
+        X = (V / meta_anual * 100 * -1) if meta_anual != 0 else 0  # X = V/M10×100×-1
+        Y  = T * tarifa_r                    # Y = T × J
+        Z  = V * tarifa_r                    # Z = V × J
         AA = T * factor_r                    # AA = T × K
         AB = V * factor_r                    # AB = V × K
 
-        ws_mon.cell(row=fila_excel, column=18).value = R   # R
-        ws_mon.cell(row=fila_excel, column=18).number_format = fmt_num
-        ws_mon.cell(row=fila_excel, column=19).value = S   # S
-        ws_mon.cell(row=fila_excel, column=19).number_format = fmt_num
-        ws_mon.cell(row=fila_excel, column=20).value = T   # T
-        ws_mon.cell(row=fila_excel, column=20).number_format = fmt_num
-        ws_mon.cell(row=fila_excel, column=21).value = U / 100  # U (%)
-        ws_mon.cell(row=fila_excel, column=21).number_format = fmt_pct
-        ws_mon.cell(row=fila_excel, column=22).value = V   # V
-        ws_mon.cell(row=fila_excel, column=22).number_format = fmt_num
-        ws_mon.cell(row=fila_excel, column=23).value = W / 100  # W (%)
-        ws_mon.cell(row=fila_excel, column=23).number_format = fmt_pct
-        ws_mon.cell(row=fila_excel, column=24).value = X / 100  # X (%)
-        ws_mon.cell(row=fila_excel, column=24).number_format = fmt_pct
-        ws_mon.cell(row=fila_excel, column=25).value = Y   # Y
-        ws_mon.cell(row=fila_excel, column=25).number_format = fmt_num
-        ws_mon.cell(row=fila_excel, column=26).value = Z   # Z
-        ws_mon.cell(row=fila_excel, column=26).number_format = fmt_num
-        ws_mon.cell(row=fila_excel, column=27).value = AA  # AA
-        ws_mon.cell(row=fila_excel, column=27).number_format = fmt_num
-        ws_mon.cell(row=fila_excel, column=28).value = AB  # AB
-        ws_mon.cell(row=fila_excel, column=28).number_format = fmt_num
+        # --- ESCRITURA SEGURA ---
+        _set_val(ws_mon, fila_excel, 18, R, fmt_num)        # R
+        try: ws_mon.cell(row=fila_excel, column=18).font = XlFont(color="000000", bold=False)
+        except: pass
+        _set_val(ws_mon, fila_excel, 19, S, fmt_num)        # S
+        _set_val(ws_mon, fila_excel, 20, T, fmt_num)        # T
+        _set_val(ws_mon, fila_excel, 21, U / 100, fmt_pct)  # U
+        _set_val(ws_mon, fila_excel, 22, V, fmt_num)        # V
+        _set_val(ws_mon, fila_excel, 23, W / 100, fmt_pct)  # W
+        _set_val(ws_mon, fila_excel, 24, X / 100, fmt_pct)  # X
+        _set_val(ws_mon, fila_excel, 25, Y, fmt_num)        # Y
+        _set_val(ws_mon, fila_excel, 26, Z, fmt_num)        # Z
+        _set_val(ws_mon, fila_excel, 27, AA, fmt_num)       # AA
+        _set_val(ws_mon, fila_excel, 28, AB, fmt_num)       # AB
 
     try:
         wb.save(path)

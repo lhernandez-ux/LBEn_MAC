@@ -111,12 +111,17 @@ class M3CargaPage(ctk.CTkFrame):
                 idx_m = 12
                 afect_col = df_t.columns[idx_m] if len(df_t.columns) > idx_m else None
                 
-                # Variables (cols 4 a 8)
+                # Variables (cols 4 a 8): excluir solo espacios vacíos (todos ceros o nulos)
                 v_cols = []
                 for i in range(4, 9):
                     if i < len(df_t.columns):
                         cn = str(df_t.columns[i])
-                        if "Unnamed" not in cn and "Tarifa" not in cn: v_cols.append(cn)
+                        if "Unnamed" in cn or "Tarifa" in cn:
+                            continue
+                        # Verificar si la columna tiene al menos un valor no-cero y no-nulo
+                        col_vals = pd.to_numeric(df_t[cn], errors='coerce')
+                        if col_vals.notna().any() and (col_vals != 0).any():
+                            v_cols.append(cn)
 
                 res_df = df_t[[col_f, col_c] + v_cols].copy()
                 if afect_col:

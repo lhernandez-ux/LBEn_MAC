@@ -1,5 +1,6 @@
 import pandas as pd
 import numpy as np
+import warnings
 import statsmodels.api as sm
 from statsmodels.stats.outliers_influence import variance_inflation_factor
 from statsmodels.stats.diagnostic import het_breuschpagan
@@ -9,6 +10,10 @@ def ejecutar_modelo_m3(df_base_original, df_mon_original, target_var, feature_va
     """
     Ejecuta la lógica completa del Modelo M3 (Regresión Multivariable).
     """
+    # Suprimir warnings de statsmodels y scipy que no afectan los resultados
+    warnings.filterwarnings("ignore", category=RuntimeWarning, module="statsmodels")
+    warnings.filterwarnings("ignore", message="An input array is constant")
+
     # 1. Preparación y Filtrado de Outliers (LBEn)
     df_base = df_base_original.copy()
     feature_vars = [str(v) for v in feature_vars]

@@ -182,8 +182,8 @@ def recomendar_modelo(resultados: list[dict]) -> dict:
 
     Lógica:
         S = 0  →  M1 (Promedios)
-        S = 1  →  M2 (Cociente)
-        S ≥ 2  →  M3 (Regresión Lineal Múltiple)
+        S ≥ 1  →  M3 (Regresión Lineal Simple o Múltiple)
+        (M2 se menciona como alternativa técnica para benchmarking)
 
     Retorna dict con:
         modelo, codigo, titulo, justificacion, vars_significativas
@@ -218,13 +218,15 @@ def recomendar_modelo(resultados: list[dict]) -> dict:
     elif s == 1:
         var_nombre = vars_sig[0]["variable"]
         return {
-            "modelo":      "M2",
-            "codigo":      "M2",
-            "titulo":      "Modelo de Cociente (M2)",
+            "modelo":      "M3",
+            "codigo":      "M3",
+            "titulo":      "Regresión Lineal (M3)",
             "justificacion": (
                 f"Se detectó 1 variable estadísticamente significativa "
-                f"(p < 0.05): '{var_nombre}'. El modelo M2 construirá "
-                f"el indicador de consumo como Energía / {var_nombre}."
+                f"(p < 0.05): '{var_nombre}'. Se recomienda el modelo M3 "
+                f"(Regresión Simple) para una línea base de mayor precisión técnica. "
+                f"El modelo M2 (Cociente) también es una opción válida si requiere un "
+                f"indicador tipo ratio para Benchmarking."
             ),
             "vars_significativas": [v["variable"] for v in vars_sig]
         }
@@ -536,8 +538,7 @@ def _generar_interpretacion(
     if significativa:
         direccion = "positiva" if r > 0 else "negativa"
         fuerza = grado.lower()
-        impacto = "Variable dominante" if fuerza in ["alto", "muy alto"] else "Impacto moderado"
-        return f"Correlación {fuerza} {direccion} con el consumo. {impacto}. Incluir en modelo LBEn."
+        return f"Correlación {fuerza} {direccion} con el consumo. Incluir en modelo LBEn."
     else:
         return (
             f"No significativa (p ≥ 0.05). No incluir en modelo LBEn."

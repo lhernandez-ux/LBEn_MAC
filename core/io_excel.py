@@ -655,18 +655,6 @@ def escribir_resultados_m3(path, res, config):
     _set_val(ws_diag, 36, 5, "Varianza constante" if m['bp_pval'] > 0.05 else "Heterocedasticidad")
 
 
-
-    # 2f. Tabla de datos excluidos estadísticamente (B30:D en adelante)
-    # Plantilla: B27=título, B28=descripción, B29/D29=cabeceras, B30+=datos
-    df_excl = res.get('df_excluidos', pd.DataFrame())
-    if not df_excl.empty:
-        df_excl = df_excl.reset_index(drop=True)
-        for i, row in df_excl.iterrows():
-            f = 30 + i
-            _set_val(ws_diag, f, 2, str(row.get("Fecha", "")))
-            _set_val(ws_diag, f, 4, float(pd.to_numeric(row.get("Consumo", 0), errors='coerce') or 0), fmt_num)
-
-
     # ── 3. Hoja Modelo_LBEn ─────────────────────────────────────────────────
     # Mapa confirmado por inspección de plantilla:
     #   B:C combinadas = etiquetas | D = valor identificación
@@ -682,10 +670,12 @@ def escribir_resultados_m3(path, res, config):
     _set_val(ws_mod, 8, 4, config.get("zona",   ""))
     _set_val(ws_mod, 9, 4, config.get("area",   "---"))
 
-    # Variables independientes (D10-D14)
+    # Variables independientes: etiquetas en B10:B14, nombres en D10:D14
     vars_ind = config.get("vars_ind", [])
     for i in range(5):
+        _set_val(ws_mod, 10+i, 2, f"Variable {i+1}")
         _set_val(ws_mod, 10+i, 4, vars_ind[i] if i < len(vars_ind) else "")
+
 
     # Métricas (K6-K10)
     # Contar directamente en el Excel (col C = Consumo)
@@ -735,6 +725,20 @@ def escribir_resultados_m3(path, res, config):
     _set_val(ws_mod, 21, 4, p['prom_lmen'],   fmt_num)
     _set_val(ws_mod, 22, 4, p['ahorro_kwh'],  fmt_num)
     _set_val(ws_mod, 23, 4, p['ahorro_pct'] / 100, fmt_pct)
+
+    # Tabla de excluidos en Modelo_LBEn (B30:D) — estadísticos + manuales
+    # Unificar ambas listas (estadísticos primero, luego manuales)
+    df_excl_stat = res.get('df_excluidos', pd.DataFrame()).copy()
+    df_excl_man  = res.get('df_excl_manuales_pb', pd.DataFrame()).copy()
+    if not df_excl_stat.empty: df_excl_stat['_tipo'] = 'Estadístico'
+    if not df_excl_man.empty:  df_excl_man['_tipo']  = 'Manual'
+    df_todos_excl = pd.concat([df_excl_stat, df_excl_man], ignore_index=True)
+    for i, row in df_todos_excl.iterrows():
+        fila_excl = 30 + i
+        _set_val(ws_mod, fila_excl, 2, str(row.get('Fecha', '')))
+        _set_val(ws_mod, fila_excl, 4,
+                 float(pd.to_numeric(row.get('Consumo', 0), errors='coerce') or 0), fmt_num)
+
 
     # ── 4. Hoja Monitoreo — columnas calculadas R a AB ──────────────────────
     # REGLA: solo calcular filas donde hay consumo en col C.

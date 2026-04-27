@@ -260,7 +260,7 @@ def calcular_resumen_metricas_m2(df_lben, df_base_raw):
     df_validos = df_lben[df_lben['lben'] > 0].copy()
     df_validos['consumo_mes'] = df_validos['lben'] * df_validos['prom_var_rel']
 
-    consumo_anual = df_validos['consumo_mes'].mean()
+    consumo_anual = df_validos['consumo_mes'].sum()
 
     df_lben['ahorro_kwh_mes'] = (
         df_lben['lben'] - df_lben['min_hist']) * df_lben['prom_var_rel']

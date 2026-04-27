@@ -279,7 +279,14 @@ class M3ResultadosPage(ctk.CTkFrame):
                         f"{ct['p_vals'][i]:,.4f}", "---" if np.isnan(ct['vif'][i]) else f"{ct['vif'][i]:.2f}"]
 
                 for j, val in enumerate(vals):
-                    ctk.CTkLabel(row_f, text=val, font=(FONTS.family, FONTS.size_lg), text_color=COLORS.text_primary,
+                    v_color = COLORS.text_primary
+                    if j == 4: # Columna VIF
+                        try:
+                            vif_val = float(val)
+                            if vif_val > 5: v_color = COLORS.danger
+                        except: pass
+                        
+                    ctk.CTkLabel(row_f, text=val, font=(FONTS.family, FONTS.size_lg), text_color=v_color,
                                 anchor="center").place(relx=sum(rel_widths_ct[:j]), rely=0.5, relwidth=rel_widths_ct[j], anchor="w")
 
                 if i < len(ct['vars']) - 1:
@@ -344,62 +351,50 @@ class M3ResultadosPage(ctk.CTkFrame):
         scroll.grid(row=0, column=0, sticky="nsew")
         scroll.grid_columnconfigure(0, weight=1)
 
-        self.content_view.grid_columnconfigure(0, weight=1)
-
         p = self.res['potenciales']
 
         # ── 1. BLOQUE DE ECUACIONES ──────────────────────────────────────────
-        eq_card = ctk.CTkFrame(
-            scroll,
-            fg_color=COLORS.bg_card,
-            corner_radius=15,
-            border_width=1,
-            border_color=COLORS.border
-        )
-        eq_card.pack(pady=(12, 12), ipadx=20, ipady=8, anchor="center")
+        eq_card = ctk.CTkFrame(scroll, fg_color=COLORS.bg_card, corner_radius=15,
+                               border_width=1, border_color=COLORS.border)
+        eq_card.pack(anchor="center", padx=80, pady=(12, 12), ipadx=10, ipady=5)
 
         self._titulo_seccion(eq_card, "Fórmulas del Modelo Energético")
 
-        eq_container = ctk.CTkFrame(eq_card, fg_color="transparent")
-        eq_container.pack(fill="x", padx=20, pady=(0, 8))
+        eq_inner = ctk.CTkFrame(eq_card, fg_color="transparent")
+        eq_inner.pack(padx=30, pady=(0, 8))
 
         def add_eq_label(master, title, formula, color):
             ctk.CTkLabel(
-                master,
-                text=title,
+                master, text=title,
+                # ← TÍTULOS MÁS GRANDES: subimos de size_lg a 15px bold
                 font=(FONTS.family, 15, "bold"),
                 text_color=color
             ).pack(anchor="center", pady=(8, 0))
 
             ctk.CTkLabel(
-                master,
-                text=formula,
+                master, text=formula,
                 font=(FONTS.family, FONTS.size_xl, "italic"),
                 text_color=COLORS.text_primary,
-                wraplength=0, 
+                wraplength=700,
                 justify="center"
             ).pack(anchor="center", pady=(2, 8))
 
         # Ecuación 1
         add_eq_label(
-            eq_container,
-            "Línea Base (LBEn):",
+            eq_inner, "Línea Base (LBEn):",
             formatear_ecuacion(self.res['model_lben'], self.config['vars_ind']),
             COLORS.primary
         )
 
-        # Separador
-        ctk.CTkFrame(
-            eq_container,
-            fg_color=COLORS.border,
-            height=1,
-            corner_radius=0
-        ).pack(fill="x", padx=50, pady=(0, 0))
+        # ── SEPARADOR: usamos un frame con height=1 y ancho explícito ────────
+        # pack con fill="x" + padx es la forma más confiable en CTk
+        ctk.CTkFrame(eq_inner, fg_color=COLORS.border, height=1, corner_radius=0).pack(
+            fill="x", padx=50, pady=(0, 0)
+        )
 
         # Ecuación 2
         add_eq_label(
-            eq_container,
-            "Línea Meta (LMEn):",
+            eq_inner, "Línea Meta (LMEn):",
             formatear_ecuacion(self.res['model_lmen'], self.config['vars_ind']),
             COLORS.accent
         )
@@ -506,16 +501,14 @@ class M3ResultadosPage(ctk.CTkFrame):
             ctk.CTkLabel(scroll, text="No hay datos válidos de monitoreo.", font=(FONTS.family, 14)).pack(pady=50)
             return
 
-        col_tarifa = col_factor = None
-        for c in dfm.columns:
-            cl = c.lower()
-            if "tarifa" in cl: col_tarifa = c
-            if "factor" in cl and "emisi" in cl: col_factor = c
+        col_tarifa = "Tarifa"         if "Tarifa"         in dfm.columns else None
+        col_factor = "Factor_Emision" if "Factor_Emision" in dfm.columns else None
 
         dfm["Eco_Mes"]  = dfm["Desemp"] * (dfm[col_tarifa].apply(_clean_val) if col_tarifa else 0)
         dfm["Amb_Mes"]  = dfm["Desemp"] * (dfm[col_factor].apply(_clean_val) if col_factor else 0)
-        dfm["Eco_Acum"] = dfm["Eco_Mes"].cumsum()
-        dfm["Amb_Acum"] = dfm["Amb_Mes"].cumsum()
+        # Acumulados: CUSUM * tarifa/factor (no cumsum de métrico mensual)
+        dfm["Eco_Acum"] = dfm["CUSUM"]  * (dfm[col_tarifa].apply(_clean_val) if col_tarifa else 0)
+        dfm["Amb_Acum"] = dfm["CUSUM"]  * (dfm[col_factor].apply(_clean_val) if col_factor else 0)
 
         # ── Tabla ──
         header = ctk.CTkFrame(scroll, fg_color="transparent")
@@ -570,22 +563,22 @@ class M3ResultadosPage(ctk.CTkFrame):
         for _, row in dfm.iterrows():
             rf = ctk.CTkFrame(v_scroll, fg_color="transparent")
             rf.pack(fill="x")
-            av_pot_val = (row['CUSUM']/pot_anual)*100*-1 if pot_anual != 0 else 0
-            av_15_val  = (row['CUSUM']/(pot_anual/0.15*0.15))*100*-1 if pot_anual != 0 else 0 # Dummy calculation matching others if needed
-            
-            # Nota: El M3 original tenía menos columnas en la UI. Las completaremos para consistencia.
-            # Pero por ahora solo arreglaremos las que están para no romper el mapeo de 'vals'.
+            meta_anual = self.res['potenciales']['prom_real'] * 12 * 0.15
+            av_pot_val = (row['CUSUM'] / pot_anual)  * 100 * -1 if pot_anual  != 0 else 0
+            av_15_val  = (row['CUSUM'] / meta_anual) * 100 * -1 if meta_anual != 0 else 0
             vals = [
                 row['FechaStr'],
                 f"{row['Ajustado']:,.0f}",
                 f"{row['lben_mes']:,.0f}",
                 f"{row['Desemp']:,.0f}",
-                f"{row['Desemp_Pct'] if 'Desemp_Pct' in row else (row['Desemp']/row['lben_mes']*100 if row['lben_mes']>0 else 0):,.1f}", # Sin %
+                f"{row['Desemp']/row['lben_mes']*100 if row['lben_mes']>0 else 0:,.1f}",
                 f"{row['CUSUM']:,.0f}",
-                f"{av_pot_val:.1f}", # Sin %
-                f"{av_pot_val*0.5:.1f}", # Placeholder para Avance 15% si no está calculado explícitamente en M3
-                f"{-row['Eco_Mes']:,.0f}", f"{-row['Eco_Acum']:,.0f}",
-                f"{-row['Amb_Mes']:,.1f}",  f"{-row['Amb_Acum']:,.1f}",
+                f"{av_pot_val:.1f}",
+                f"{av_15_val:.1f}",
+                f"{-row['Eco_Mes']:,.0f}",
+                f"{-row['Eco_Acum']:,.0f}",
+                f"{-row['Amb_Mes']:,.1f}",
+                f"{-row['Amb_Acum']:,.1f}",
             ]
             for i, v in enumerate(vals):
                 color = (COLORS.success if i == 3 and row['Desemp'] <= 0
@@ -628,34 +621,26 @@ class M3ResultadosPage(ctk.CTkFrame):
         return chart_card
 
     def _chart_real_vs_base(self, parent, dfm):
-        card = self._chart_container(parent, "Seguimiento Energético: Real vs Base", "monto", dfm)
+        card = self._chart_container(parent, "Seguimiento Energético: Real vs Meta", "monto", dfm)
 
         fig, ax = plt.subplots(figsize=(10, 3.5), facecolor=COLORS.bg_card)
         ax.set_facecolor("#F8FAF9")
 
-        fechas   = dfm["FechaStr"].tolist()
-        real     = pd.to_numeric(dfm["Ajustado"], errors="coerce").tolist()
-        base     = pd.to_numeric(dfm["lben_mes"], errors="coerce").tolist()
-        rmse     = self.res['metrics']['rmse']
+        fechas = dfm["FechaStr"].tolist()
+        real   = dfm["Ajustado"].tolist()
+        base   = dfm["lben_mes"].tolist()
+        rmse   = self.res['metrics']['rmse']
 
         ax.plot(fechas, base, color=COLORS.primary, linestyle="--", label="Línea Base", linewidth=2)
         ax.plot(fechas, real, color=COLORS.azul, marker="o", label="Consumo Real", linewidth=1.5)
 
         base_arr = np.array(base)
         ax.fill_between(fechas, base_arr - 2*rmse, base_arr + 2*rmse,
-                        color=COLORS.primary, alpha=0.1, label="Intervalo de Confianza")
+                        color=COLORS.primary, alpha=0.25, label="Banda Control")
 
-        ax.set_ylabel(self.config['unidad'])
-        ax.grid(True, linestyle=":", alpha=0.4)
-        ax.legend(
-            loc="upper center",
-            bbox_to_anchor=(0.5, -0.28),
-            ncol=3,
-            fontsize=8,
-            frameon=False
-        )
+        ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.15), ncol=3, fontsize=8)
         plt.xticks(rotation=30, ha="right", fontsize=8)
-        fig.subplots_adjust(bottom=0.32, left=0.08, right=0.98, top=0.95)
+        plt.tight_layout()
 
         FigureCanvasTkAgg(fig, master=card).get_tk_widget().pack(fill="both", padx=10, pady=10)
 
@@ -665,42 +650,21 @@ class M3ResultadosPage(ctk.CTkFrame):
         fig, ax = plt.subplots(figsize=(10, 3.5), facecolor=COLORS.bg_card)
         ax.set_facecolor("#F8FAF9")
 
-        fechas    = dfm["FechaStr"].tolist()
-        cusum     = dfm["CUSUM"].tolist()
+        fechas  = dfm["FechaStr"].tolist()
+        cusum = dfm["CUSUM"].tolist()
         años_list = dfm["Fecha_DT"].dt.year.tolist()
-
+        
         for i in range(1, len(cusum)):
-            if años_list[i] == años_list[i - 1]:
-                c = COLORS.success if cusum[i] <= cusum[i - 1] else COLORS.danger
-                ax.plot(fechas[i - 1:i + 1], cusum[i - 1:i + 1],
-                        color=c, linewidth=2.5, marker="o", markersize=4)
+            # Solo dibujar segmento si es el mismo año
+            if años_list[i] == años_list[i-1]:
+                c = COLORS.success if cusum[i] <= cusum[i-1] else COLORS.danger
+                ax.plot(fechas[i-1:i+1], cusum[i-1:i+1], color=c, linewidth=2.5, marker="o", markersize=4)
             else:
-                ax.plot([fechas[i]], [cusum[i]],
-                        color=COLORS.primary, marker="o", markersize=4)
-
+                # Punto inicial del nuevo ciclo
+                ax.plot([fechas[i]], [cusum[i]], color=COLORS.primary, marker="o", markersize=4)
+            
         ax.axhline(0, color=COLORS.primary, alpha=0.3, linestyle=":")
-        ax.set_ylabel(f"Acumulado ({self.config['unidad']})")
-
-        # Leyenda manual
-        from matplotlib.lines import Line2D
-        legend_elements = [
-            Line2D([0], [0], color=COLORS.success, linewidth=2.5, marker="o",
-                markersize=4, label="Ahorro"),
-            Line2D([0], [0], color=COLORS.danger, linewidth=2.5, marker="o",
-                markersize=4, label="Sobreconsumo"),
-        ]
-        ax.legend(
-            handles=legend_elements,
-            loc="upper center",
-            bbox_to_anchor=(0.5, -0.28),
-            ncol=2,
-            fontsize=8,
-            frameon=False
-        )
-
-        plt.xticks(rotation=30, ha="right", fontsize=8)
-        fig.subplots_adjust(bottom=0.32, left=0.08, right=0.98, top=0.95)
-
+        plt.xticks(rotation=30, ha="right", fontsize=8); plt.tight_layout()
         FigureCanvasTkAgg(fig, master=card).get_tk_widget().pack(fill="both", padx=10, pady=(0, 10))
 
     def _abrir_grafica_interactiva(self, dfm, tipo):
@@ -708,75 +672,27 @@ class M3ResultadosPage(ctk.CTkFrame):
             fig    = go.Figure()
             fechas = dfm["FechaStr"].tolist()
             if tipo == "monto":
-                lben = pd.to_numeric(dfm["lben_mes"], errors="coerce")
-                real = pd.to_numeric(dfm["Ajustado"], errors="coerce")
-
-                fig.add_trace(go.Scatter(x=fechas, y=lben, name="Línea Base",
-                                        line=dict(dash='dash', color='#2E7D32')))
-                fig.add_trace(go.Scatter(x=fechas, y=real, name="Consumo Real",
-                                        mode='lines+markers', line=dict(color="#2F7BD3")))
-                fig.add_trace(go.Scatter(
-                    x=fechas + fechas[::-1],
-                    y=list(lben * 1.1) + list(lben * 0.9)[::-1],
-                    fill="toself", fillcolor="rgba(30,100,60,0.08)",
-                    line=dict(color="rgba(0,0,0,0)"), name="Intervalo de Confianza"))
-
-                fig.update_layout(
-                    title="Seguimiento Energético: Real vs Base",
-                    xaxis_title="Período",
-                    yaxis_title=self.config['unidad'],
-                    template="plotly_white",
-                    legend=dict(
-                        orientation="h",
-                        yanchor="bottom",
-                        y=-0.25,
-                        xanchor="center",
-                        x=0.5
-                    )
-                )
+                fig.add_trace(go.Scatter(x=fechas, y=dfm["lben_mes"], name="Línea Base",
+                                         line=dict(dash='dash', color='#2E7D32')))
+                fig.add_trace(go.Scatter(x=fechas, y=dfm["Ajustado"], name="Consumo Ajustado",
+                                         mode='lines+markers', line=dict(color="#2F7BD3")))
+                fig.update_layout(title="Comparativa Consumo vs Línea Base",
+                                  xaxis_title="Mes", yaxis_title="kWh")
             else:
                 y_vals    = dfm["CUSUM"].values
                 años_list = dfm["Fecha_DT"].dt.year.tolist()
-                for i in range(len(y_vals) - 1):
-                    if años_list[i] == años_list[i + 1]:
-                        color = 'rgb(44,160,44)' if y_vals[i + 1] <= y_vals[i] else 'rgb(214,39,40)'
-                        fig.add_trace(go.Scatter(x=[fechas[i], fechas[i + 1]], y=[y_vals[i], y_vals[i + 1]],
-                                                mode='lines+markers', line=dict(color=color, width=4),
-                                                showlegend=False))
+                for i in range(len(y_vals)-1):
+                    if años_list[i] == años_list[i+1]:
+                        color = 'rgb(44,160,44)' if y_vals[i+1] <= y_vals[i] else 'rgb(214,39,40)'
+                        fig.add_trace(go.Scatter(x=[fechas[i], fechas[i+1]], y=[y_vals[i], y_vals[i+1]],
+                                                 mode='lines+markers', line=dict(color=color, width=4),
+                                                 showlegend=False))
                     else:
                         fig.add_trace(go.Scatter(x=[fechas[i]], y=[y_vals[i]], mode='markers',
-                                                marker=dict(color='gray', size=8), showlegend=False))
-
-                fig.add_trace(go.Scatter(
-                    x=[None], y=[None],
-                    mode="lines+markers",
-                    line=dict(color="rgb(44,160,44)", width=4),
-                    marker=dict(color="rgb(44,160,44)", size=8),
-                    name="Ahorro"
-                ))
-                fig.add_trace(go.Scatter(
-                    x=[None], y=[None],
-                    mode="lines+markers",
-                    line=dict(color="rgb(214,39,40)", width=4),
-                    marker=dict(color="rgb(214,39,40)", size=8),
-                    name="Sobreconsumo"
-                ))
-
+                                                 marker=dict(color='gray', size=8), showlegend=False))
                 fig.add_hline(y=0, line_dash="dash", line_color="gray")
-                fig.update_layout(
-                    title="Desempeño Energético Acumulado",
-                    xaxis_title="Período",
-                    yaxis_title=f"Acumulado ({self.config['unidad']})",
-                    template="plotly_white",
-                    legend=dict(
-                        orientation="h",
-                        yanchor="bottom",
-                        y=-0.25,
-                        xanchor="center",
-                        x=0.5
-                    )
-                )
-
+                fig.update_layout(title="Desempeño Energético Acumulado (CUSUM)",
+                                  xaxis_title="Mes", yaxis_title="kWh Acumulado")
             tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".html")
             fig.write_html(tmp.name)
             webbrowser.open(f"file://{tmp.name}")

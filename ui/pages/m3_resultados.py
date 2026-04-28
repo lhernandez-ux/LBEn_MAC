@@ -353,78 +353,76 @@ class M3ResultadosPage(ctk.CTkFrame):
 
         p = self.res['potenciales']
 
-        # ── 1. BLOQUE DE ECUACIONES ──────────────────────────────────────────
-        eq_card = ctk.CTkFrame(scroll, fg_color=COLORS.bg_card, corner_radius=15,
-                               border_width=1, border_color=COLORS.border)
-        eq_card.pack(anchor="center", padx=80, pady=(12, 12), ipadx=10, ipady=5)
+ # ── 1. BLOQUE DE ECUACIONES ──────────────────────────────────────────
+        eq_card = ctk.CTkFrame(
+            scroll,
+            fg_color=COLORS.bg_card,
+            corner_radius=15,
+            border_width=1,
+            border_color=COLORS.border
+        )
+        eq_card.pack(pady=(12, 12), ipadx=20, ipady=8, anchor="center")
 
         self._titulo_seccion(eq_card, "Fórmulas del Modelo Energético")
 
-        eq_inner = ctk.CTkFrame(eq_card, fg_color="transparent")
-        eq_inner.pack(padx=30, pady=(0, 8))
+        eq_container = ctk.CTkFrame(eq_card, fg_color="transparent")
+        eq_container.pack(fill="x", padx=20, pady=(0, 8))
 
         def add_eq_label(master, title, formula, color):
             ctk.CTkLabel(
-                master, text=title,
-                # ← TÍTULOS MÁS GRANDES: subimos de size_lg a 15px bold
+                master,
+                text=title,
                 font=(FONTS.family, 15, "bold"),
                 text_color=color
             ).pack(anchor="center", pady=(8, 0))
 
             ctk.CTkLabel(
-                master, text=formula,
+                master,
+                text=formula,
                 font=(FONTS.family, FONTS.size_xl, "italic"),
                 text_color=COLORS.text_primary,
-                wraplength=700,
+                wraplength=0, 
                 justify="center"
             ).pack(anchor="center", pady=(2, 8))
 
         # Ecuación 1
         add_eq_label(
-            eq_inner, "Línea Base (LBEn):",
+            eq_container,
+            "Línea Base (LBEn):",
             formatear_ecuacion(self.res['model_lben'], self.config['vars_ind']),
             COLORS.primary
         )
 
-        # ── SEPARADOR: usamos un frame con height=1 y ancho explícito ────────
-        # pack con fill="x" + padx es la forma más confiable en CTk
-        ctk.CTkFrame(eq_inner, fg_color=COLORS.border, height=1, corner_radius=0).pack(
-            fill="x", padx=50, pady=(0, 0)
-        )
+        # Separador
+        ctk.CTkFrame(
+            eq_container,
+            fg_color=COLORS.border,
+            height=1,
+            corner_radius=0
+        ).pack(fill="x", padx=50, pady=(0, 0))
 
         # Ecuación 2
         add_eq_label(
-            eq_inner, "Línea Meta (LMEn):",
+            eq_container,
+            "Línea Meta (LMEn):",
             formatear_ecuacion(self.res['model_lmen'], self.config['vars_ind']),
             COLORS.accent
         )
+
 
         # ── 2. GRID DE RESULTADOS ────────────────────────────────────────────
         results_cont = ctk.CTkFrame(scroll, fg_color="transparent")
         results_cont.pack(fill="x", padx=10)
         results_cont.grid_columnconfigure((0, 1, 2), weight=1, uniform="res")
 
-        self._card_metrica(results_cont, 0, "Promedio Histórico (Real)",
-                           f"{p['prom_real']:,.1f}", "kWh/mes", COLORS.text_secondary)
+        self._card_metrica(results_cont, 0, "Potencial de Ahorro:",
+                           f"{p['ahorro_kwh']:,.2f}", "kWh/mes", COLORS.text_secondary)
         self._card_metrica(results_cont, 1, "Promedio Proyectado (LBEn)",
                            f"{p['prom_lben']:,.1f}", "kWh/mes", COLORS.primary)
         self._card_metrica(results_cont, 2, "Promedio Eficiente (LMEn)",
                            f"{p['prom_lmen']:,.1f}", "kWh/mes", COLORS.accent)
 
-        # ── 3. RESUMEN DE AHORRO ─────────────────────────────────────────────
-        ahorro_frame = ctk.CTkFrame(scroll, fg_color=COLORS.primary, corner_radius=15)
-        ahorro_frame.pack(fill="x", padx=20, pady=30)
-        ahorro_frame.grid_columnconfigure((0, 1), weight=1)
 
-        ctk.CTkLabel(ahorro_frame,
-                     text=f"Potencial de Ahorro: {p['ahorro_kwh']:,.2f} kWh/mes",
-                     text_color="white",
-                     font=(FONTS.family, 18, "bold")).grid(row=0, column=0, pady=25)
-
-        ctk.CTkLabel(ahorro_frame,
-                     text=f"Potencial de Ahorro (%): {p['ahorro_pct']:.1f}%",
-                     text_color="white",
-                     font=(FONTS.family, 14, "italic")).grid(row=0, column=1, pady=25)
 
     # ──────────────────────────────────────────────────────────────────────────
     # TARJETA MÉTRICA

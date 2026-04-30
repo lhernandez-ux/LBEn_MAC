@@ -415,12 +415,12 @@ class M3ResultadosPage(ctk.CTkFrame):
         results_cont.pack(fill="x", padx=10)
         results_cont.grid_columnconfigure((0, 1, 2), weight=1, uniform="res")
 
-        self._card_metrica(results_cont, 0, "Potencial de Ahorro:",
-                           f"{p['ahorro_kwh']:,.2f}", "kWh/mes", COLORS.text_secondary)
-        self._card_metrica(results_cont, 1, "Promedio Proyectado (LBEn)",
+        self._card_metrica(results_cont, 0, "Promedio Proyectado (LBEn)",
                            f"{p['prom_lben']:,.1f}", "kWh/mes", COLORS.primary)
-        self._card_metrica(results_cont, 2, "Promedio Eficiente (LMEn)",
-                           f"{p['prom_lmen']:,.1f}", "kWh/mes", COLORS.accent)
+        self._card_metrica(results_cont, 1, "Promedio Eficiente (LMEn)",
+                           f"{p['prom_lmen']:,.1f}", "kWh/mes", COLORS.accent),
+        self._card_metrica(results_cont, 2, "Potencial de Ahorro:",
+                           f"{p['ahorro_kwh']:,.2f}", "kWh/mes", COLORS.text_secondary)
 
 
 

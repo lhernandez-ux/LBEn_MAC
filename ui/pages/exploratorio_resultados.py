@@ -193,67 +193,175 @@ class ExploratorioResultadosPage(ctk.CTkFrame):
     def _build_card_diagnostico(self, parent, fila):
         if not self._diagnostico:
             return
-        
+
         diag = self._diagnostico
         card = self._card(parent, fila, "🔍  Calidad y Diagnóstico de los Datos")
-        
+
         container = ctk.CTkFrame(card, fg_color="transparent")
         container.pack(fill="x", padx=16, pady=(0, 16))
         container.grid_columnconfigure((0, 1, 2), weight=1)
 
         # --- A. OUTLIERS ---
-        out = diag["outliers"]
+        out       = diag["outliers"]
         color_out = COLORS.danger if out["conteo"] > 0 else COLORS.success
-        f_out = ctk.CTkFrame(container, fg_color=COLORS.bg_main, corner_radius=8, border_width=1, border_color=color_out)
+        f_out = ctk.CTkFrame(
+            container, fg_color=COLORS.bg_main, corner_radius=8,
+            border_width=1, border_color=color_out
+        )
         f_out.grid(row=0, column=0, padx=(0, 8), sticky="nsew")
-        
-        ctk.CTkLabel(f_out, text="Calidad de Datos", font=(FONTS.family, FONTS.size_sm, "bold"), text_color=COLORS.primary).pack(pady=(8, 2))
+
+        ctk.CTkLabel(
+            f_out, text="Calidad de Datos",
+            font=(FONTS.family, FONTS.size_sm, "bold"),
+            text_color=COLORS.primary
+        ).pack(pady=(8, 2))
+
         if out["conteo"] > 0:
-            msg = f"Se detectaron {out['conteo']} anomalías.\nEl consumo presenta picos fuera de lo común."
-            ctk.CTkLabel(f_out, text="ALERTA", font=(FONTS.family, FONTS.size_md, "bold"), text_color=COLORS.danger).pack()
-            ctk.CTkLabel(f_out, text=msg, font=(FONTS.family, FONTS.size_sm), text_color=COLORS.text_primary, wraplength=200).pack(padx=10, pady=(4, 8))
+            ctk.CTkLabel(
+                f_out, text="ALERTA",
+                font=(FONTS.family, FONTS.size_md, "bold"),
+                text_color=COLORS.danger
+            ).pack()
+            ctk.CTkLabel(
+                f_out,
+                text=(
+                    f"Se detectaron {out['conteo']} anomalías.\n"
+                    f"Fueron excluidos del cálculo de correlaciones."
+                ),
+                font=(FONTS.family, FONTS.size_sm),
+                text_color=COLORS.text_primary,
+                wraplength=200,
+                justify="center"
+            ).pack(padx=10, pady=(4, 6))
+
+            # ── Lista individual de outliers ──────────────────────────────
+            separador = ctk.CTkFrame(f_out, fg_color=COLORS.border, height=1, corner_radius=0)
+            separador.pack(fill="x", padx=10, pady=(0, 6))
+
+            for msg in out["mensajes"]:
+                ctk.CTkLabel(
+                    f_out,
+                    text=f"⚠ {msg}",
+                    font=(FONTS.family, 10),
+                    text_color=COLORS.danger,
+                    wraplength=190,
+                    justify="left",
+                    anchor="w"
+                ).pack(padx=12, pady=1, anchor="w")
+
+            # espaciado final
+            ctk.CTkLabel(f_out, text="").pack(pady=4)
         else:
-            ctk.CTkLabel(f_out, text="Datos Limpios", font=(FONTS.family, FONTS.size_md, "bold"), text_color=COLORS.success).pack()
-            ctk.CTkLabel(f_out, text="No se detectaron valores inusuales en el periodo.", font=(FONTS.family, FONTS.size_sm), text_color=COLORS.text_secondary, wraplength=200).pack(padx=10, pady=(4, 8))
+            ctk.CTkLabel(
+                f_out, text="Datos Limpios",
+                font=(FONTS.family, FONTS.size_md, "bold"),
+                text_color=COLORS.success
+            ).pack()
+            ctk.CTkLabel(
+                f_out,
+                text="No se detectaron valores inusuales en el periodo.",
+                font=(FONTS.family, FONTS.size_sm),
+                text_color=COLORS.text_secondary,
+                wraplength=200
+            ).pack(padx=10, pady=(4, 8))
 
         # --- B. COLINEALIDAD ---
-        colin = diag["colinealidad"]
+        colin     = diag["colinealidad"]
         color_col = COLORS.warning if colin else COLORS.success
-        f_col = ctk.CTkFrame(container, fg_color=COLORS.bg_main, corner_radius=8, border_width=1, border_color=color_col)
+        f_col = ctk.CTkFrame(
+            container, fg_color=COLORS.bg_main, corner_radius=8,
+            border_width=1, border_color=color_col
+        )
         f_col.grid(row=0, column=1, padx=4, sticky="nsew")
 
-        ctk.CTkLabel(f_col, text="Colinealidad", font=(FONTS.family, FONTS.size_sm, "bold"), text_color=COLORS.primary).pack(pady=(8, 2))
+        ctk.CTkLabel(
+            f_col, text="Colinealidad",
+            font=(FONTS.family, FONTS.size_sm, "bold"),
+            text_color=COLORS.primary
+        ).pack(pady=(8, 2))
+
         if colin:
             v1, v2 = colin[0]["variables"]
-            msg_col = (f"'{v1}' y '{v2}' están altamente correlacionadas entre sí.\n"
-                       f"Al ser colineales, se sugiere conservar solo la de mayor impacto y excluir la otra\n"
-                       f"en la hoja 'Periodo_Análisis' antes de re-procesar.")
-            ctk.CTkLabel(f_col, text="COLINEALIDAD", font=(FONTS.family, FONTS.size_md, "bold"), text_color=COLORS.warning).pack()
-            ctk.CTkLabel(f_col, text=msg_col, font=(FONTS.family, FONTS.size_sm), text_color=COLORS.text_primary, wraplength=200, justify="left").pack(padx=10, pady=(4, 8))
+            msg_col = (
+                f"'{v1}' y '{v2}' están altamente correlacionadas entre sí.\n"
+                f"Al ser colineales, se sugiere conservar solo la de mayor impacto y excluir la otra\n"
+                f"en la hoja 'Periodo_Análisis' antes de re-procesar."
+            )
+            ctk.CTkLabel(
+                f_col, text="COLINEALIDAD",
+                font=(FONTS.family, FONTS.size_md, "bold"),
+                text_color=COLORS.warning
+            ).pack()
+            ctk.CTkLabel(
+                f_col, text=msg_col,
+                font=(FONTS.family, FONTS.size_sm),
+                text_color=COLORS.text_primary,
+                wraplength=200, justify="left"
+            ).pack(padx=10, pady=(4, 8))
         else:
-            ctk.CTkLabel(f_col, text="Óptima", font=(FONTS.family, FONTS.size_md, "bold"), text_color=COLORS.success).pack()
-            ctk.CTkLabel(f_col, text="Las variables aportan información única y valiosa.", font=(FONTS.family, FONTS.size_sm), text_color=COLORS.text_secondary, wraplength=200).pack(padx=10, pady=(4, 8))
+            ctk.CTkLabel(
+                f_col, text="Óptima",
+                font=(FONTS.family, FONTS.size_md, "bold"),
+                text_color=COLORS.success
+            ).pack()
+            ctk.CTkLabel(
+                f_col,
+                text="Las variables aportan información única y valiosa.",
+                font=(FONTS.family, FONTS.size_sm),
+                text_color=COLORS.text_secondary,
+                wraplength=200
+            ).pack(padx=10, pady=(4, 8))
 
         # --- C. COMPORTAMIENTO ESTACIONAL DEL CONSUMO ---
-        est = diag["estacionalidad"]
-        f_est = ctk.CTkFrame(container, fg_color=COLORS.bg_main, corner_radius=8, border_width=1, border_color=COLORS.primary)
+        est   = diag["estacionalidad"]
+        f_est = ctk.CTkFrame(
+            container, fg_color=COLORS.bg_main, corner_radius=8,
+            border_width=1, border_color=COLORS.primary
+        )
         f_est.grid(row=0, column=2, padx=(8, 0), sticky="nsew")
 
-        ctk.CTkLabel(f_est, text="Patrón del Consumo", font=(FONTS.family, FONTS.size_sm, "bold"), text_color=COLORS.primary).pack(pady=(8, 2))
+        ctk.CTkLabel(
+            f_est, text="Patrón del Consumo",
+            font=(FONTS.family, FONTS.size_sm, "bold"),
+            text_color=COLORS.primary
+        ).pack(pady=(8, 2))
+
         if est and est["tipo"] != "N/D":
-            ctk.CTkLabel(f_est, text=est["tipo"].upper(), font=(FONTS.family, FONTS.size_md, "bold"), text_color=COLORS.primary).pack()
-            
+            ctk.CTkLabel(
+                f_est, text=est["tipo"].upper(),
+                font=(FONTS.family, FONTS.size_md, "bold"),
+                text_color=COLORS.primary
+            ).pack()
             tendencia = est.get("tendencia", {}).get("clase", "Estable")
-            msg = f"Tendencia a largo plazo: {tendencia}\nPeriodo Pico: {est['pico']}\nPeriodo Valle: {est['valle']}"
-            ctk.CTkLabel(f_est, text=msg, font=(FONTS.family, FONTS.size_sm), text_color=COLORS.text_primary, wraplength=200, justify="left").pack(padx=10, pady=(4, 8))
+            msg = (
+                f"Tendencia a largo plazo: {tendencia}\n"
+                f"Periodo Pico: {est['pico']}\n"
+                f"Periodo Valle: {est['valle']}"
+            )
+            ctk.CTkLabel(
+                f_est, text=msg,
+                font=(FONTS.family, FONTS.size_sm),
+                text_color=COLORS.text_primary,
+                wraplength=200, justify="left"
+            ).pack(padx=10, pady=(4, 8))
         else:
-            ctk.CTkLabel(f_est, text="No detectado", font=(FONTS.family, FONTS.size_md, "bold"), text_color=COLORS.text_secondary).pack()
-            ctk.CTkLabel(f_est, text="Datos insuficientes para análisis estacional.", font=(FONTS.family, FONTS.size_sm), text_color=COLORS.text_secondary, wraplength=200).pack(padx=10, pady=(4, 8))
+            ctk.CTkLabel(
+                f_est, text="No detectado",
+                font=(FONTS.family, FONTS.size_md, "bold"),
+                text_color=COLORS.text_secondary
+            ).pack()
+            ctk.CTkLabel(
+                f_est,
+                text="Datos insuficientes para análisis estacional.",
+                font=(FONTS.family, FONTS.size_sm),
+                text_color=COLORS.text_secondary,
+                wraplength=200
+            ).pack(padx=10, pady=(4, 8))
 
     def _build_glosario(self, parent, fila):
         card = ctk.CTkFrame(parent, fg_color="transparent")
         card.grid(row=fila, column=0, padx=48, pady=(8, 24), sticky="ew")
-        
+
         lbl = ctk.CTkLabel(
             card, text="📖  Guía de Interpretación de Resultados",
             font=(FONTS.family, FONTS.size_sm, "bold"),
@@ -427,8 +535,15 @@ class ExploratorioResultadosPage(ctk.CTkFrame):
             row   = idx // 2
 
             fig = self._crear_scatter(datos, var_dep, var)
-            canvas_frame = ctk.CTkFrame(grid, fg_color=COLORS.bg_card, corner_radius=8, border_width=1, border_color=COLORS.border)
-            canvas_frame.grid(row=row, column=col, padx=(0, 8) if col == 0 else 0, pady=8, sticky="nsew")
+            canvas_frame = ctk.CTkFrame(
+                grid, fg_color=COLORS.bg_card,
+                corner_radius=8, border_width=1, border_color=COLORS.border
+            )
+            canvas_frame.grid(
+                row=row, column=col,
+                padx=(0, 8) if col == 0 else 0,
+                pady=8, sticky="nsew"
+            )
             canvas = FigureCanvasTkAgg(fig, master=canvas_frame)
             canvas.draw()
             canvas.get_tk_widget().pack(fill="both", expand=True, padx=8, pady=8)
@@ -438,9 +553,16 @@ class ExploratorioResultadosPage(ctk.CTkFrame):
         fig, ax = plt.subplots(figsize=(5, 3.5))
         fig.patch.set_facecolor(COLORS.bg_card)
         ax.set_facecolor("#F8FAF9")
-        ax.scatter(datos["x"], datos["y"], color=COLORS.primary, alpha=0.7, s=50, zorder=3, edgecolors="white", linewidths=0.5)
+        ax.scatter(
+            datos["x"], datos["y"],
+            color=COLORS.primary, alpha=0.7, s=50,
+            zorder=3, edgecolors="white", linewidths=0.5
+        )
         if len(datos["x_trend"]) > 0:
-            ax.plot(datos["x_trend"], datos["y_trend"], color=COLORS.accent, linewidth=2, linestyle="--", zorder=2)
+            ax.plot(
+                datos["x_trend"], datos["y_trend"],
+                color=COLORS.accent, linewidth=2, linestyle="--", zorder=2
+            )
         ax.set_xlabel(var_ind, fontsize=9, color=COLORS.text_secondary)
         ax.set_ylabel(var_dep, fontsize=9, color=COLORS.text_secondary)
         titulo = f"Dispersión: {var_dep} vs {var_ind}"
@@ -466,7 +588,6 @@ class ExploratorioResultadosPage(ctk.CTkFrame):
 
         from core.exploratorio import preparar_datos_sincronia, calcular_puntajes_sincronia
         datos = preparar_datos_sincronia(df, var_dep, vars_ind)
-        # Diagnóstico de sincronía basado en Pearson
         diagnosticos = calcular_puntajes_sincronia(self._resultados if self._resultados else [])
 
         card = self._card(parent, fila, "📈  Sincronía Temporal (Consumo vs Variables)")
@@ -477,7 +598,7 @@ class ExploratorioResultadosPage(ctk.CTkFrame):
         canvas.get_tk_widget().pack(fill="both", expand=True, padx=16, pady=(0, 4))
         plt.close(fig)
 
-        # ── GUIA VISUAL + PUNTAJES (MEJORADO) ──────────────────────────────────────
+        # ── GUIA VISUAL + PUNTAJES ──────────────────────────────────────────────
         insight_frame = ctk.CTkFrame(
             card,
             fg_color=COLORS.bg_main,
@@ -507,7 +628,6 @@ class ExploratorioResultadosPage(ctk.CTkFrame):
             anchor="w"
         ).pack(side="left", padx=(10, 0))
 
-        # Texto corto
         ctk.CTkLabel(
             insight_frame,
             text="Observa si el consumo y las variables suben y bajan al mismo tiempo (Directa) o en sentido contrario (Inversa).",
@@ -524,17 +644,13 @@ class ExploratorioResultadosPage(ctk.CTkFrame):
         lista.grid_columnconfigure(0, weight=1)
 
         def _color_sync(porc):
-            if porc >= 75:
-                return COLORS.success
-            elif porc >= 45:
-                return COLORS.warning
+            if porc >= 75: return COLORS.success
+            elif porc >= 45: return COLORS.warning
             return COLORS.danger
 
         def _nivel_sync(porc):
-            if porc >= 75:
-                return "Alta"
-            elif porc >= 45:
-                return "Media"
+            if porc >= 75: return "Alta"
+            elif porc >= 45: return "Media"
             return "Baja"
 
         row = 0
@@ -542,10 +658,10 @@ class ExploratorioResultadosPage(ctk.CTkFrame):
             if var == var_dep:
                 continue
 
-            porc = d["porcentaje"]
+            porc    = d["porcentaje"]
             mensaje = d["mensaje"]
-            col = _color_sync(porc)
-            nivel = _nivel_sync(porc)
+            col     = _color_sync(porc)
+            nivel   = _nivel_sync(porc)
 
             item = ctk.CTkFrame(
                 lista,
@@ -623,9 +739,15 @@ class ExploratorioResultadosPage(ctk.CTkFrame):
             ax.plot(range(n), valores, color=color, linewidth=grosor, linestyle=estilo, label=nombre, zorder=3)
         paso = max(1, n // 12)
         ax.set_xticks(range(0, n, paso))
-        ax.set_xticklabels([fechas[i] for i in range(0, n, paso)], rotation=45, ha="right", fontsize=7, color=COLORS.text_secondary)
+        ax.set_xticklabels(
+            [fechas[i] for i in range(0, n, paso)],
+            rotation=45, ha="right", fontsize=7, color=COLORS.text_secondary
+        )
         ax.set_ylabel("Valor normalizado (0–1)", fontsize=9, color=COLORS.text_secondary)
-        ax.set_title("Comparativa de Comportamientos Temporales (Normalizados)", fontsize=9, color=COLORS.primary, fontweight="bold")
+        ax.set_title(
+            "Comparativa de Comportamientos Temporales (Normalizados)",
+            fontsize=9, color=COLORS.primary, fontweight="bold"
+        )
         ax.legend(fontsize=8, loc="upper right", framealpha=0.9, edgecolor=COLORS.border)
         ax.tick_params(colors=COLORS.text_secondary, labelsize=8)
         ax.spines[["top", "right"]].set_visible(False)
@@ -640,8 +762,28 @@ class ExploratorioResultadosPage(ctk.CTkFrame):
         frame.grid(row=fila, column=0, sticky="ew", padx=0, pady=(8, 0))
         frame.grid_propagate(False)
         frame.grid_columnconfigure(1, weight=1)
-        ctk.CTkButton(frame, text="📊  Actualizar informe en Excel", font=(FONTS.family, FONTS.size_sm, "bold"), fg_color=COLORS.accent, text_color=COLORS.primary, hover_color="#D4E800", corner_radius=DIMS.button_radius, height=40, command=self._actualizar_excel).grid(row=0, column=0, padx=24, pady=15, sticky="w")
-        ctk.CTkButton(frame, text="Continuar a selección de modelo →", font=(FONTS.family, FONTS.size_sm, "bold"), fg_color=COLORS.primary, text_color=COLORS.text_white, hover_color=COLORS.primary_dark, corner_radius=DIMS.button_radius, height=40, command=lambda: self.app.navegar("seleccion_modelo")).grid(row=0, column=2, padx=24, pady=15, sticky="e")
+        ctk.CTkButton(
+            frame,
+            text="📊  Actualizar informe en Excel",
+            font=(FONTS.family, FONTS.size_sm, "bold"),
+            fg_color=COLORS.accent,
+            text_color=COLORS.primary,
+            hover_color="#D4E800",
+            corner_radius=DIMS.button_radius,
+            height=40,
+            command=self._actualizar_excel
+        ).grid(row=0, column=0, padx=24, pady=15, sticky="w")
+        ctk.CTkButton(
+            frame,
+            text="Continuar a selección de modelo →",
+            font=(FONTS.family, FONTS.size_sm, "bold"),
+            fg_color=COLORS.primary,
+            text_color=COLORS.text_white,
+            hover_color=COLORS.primary_dark,
+            corner_radius=DIMS.button_radius,
+            height=40,
+            command=lambda: self.app.navegar("seleccion_modelo")
+        ).grid(row=0, column=2, padx=24, pady=15, sticky="e")
 
     # ── Helpers ───────────────────────────────────────────────────────────────
     def _actualizar_excel(self):
@@ -651,16 +793,26 @@ class ExploratorioResultadosPage(ctk.CTkFrame):
         path = sesion.get("excel_path")
         if not path:
             from tkinter import filedialog
-            path = filedialog.askopenfilename(title="Seleccionar Excel", filetypes=[("Excel", "*.xlsx")])
+            path = filedialog.askopenfilename(
+                title="Seleccionar Excel",
+                filetypes=[("Excel", "*.xlsx")]
+            )
         if not path: return
         conf = {
-            "var_dep": sesion.get("var_dependiente"),
-            "vars_ind": sesion.get("vars_independientes"),
-            "f_ini": sesion.get("fecha_inicio"),
-            "f_fin": sesion.get("fecha_fin")
+            "var_dep":   sesion.get("var_dependiente"),
+            "vars_ind":  sesion.get("vars_independientes"),
+            "f_ini":     sesion.get("fecha_inicio"),
+            "f_fin":     sesion.get("fecha_fin")
         }
-        ok = escribir_resultados_exploratorios(path, self._recomendacion["titulo"], self._recomendacion["justificacion"], self._resultados, conf)
-        if ok: messagebox.showinfo("Éxito", f"Excel actualizado en:\n{path}")
+        ok = escribir_resultados_exploratorios(
+            path,
+            self._recomendacion["titulo"],
+            self._recomendacion["justificacion"],
+            self._resultados,
+            conf
+        )
+        if ok:
+            messagebox.showinfo("Éxito", f"Excel actualizado en:\n{path}")
 
     def _card(self, parent, fila, titulo):
         card = ctk.CTkFrame(

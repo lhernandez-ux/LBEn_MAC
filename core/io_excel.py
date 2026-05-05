@@ -391,7 +391,8 @@ def escribir_resultados_exploratorios(path, rec, just, tabla, config):
         wb.save(path)
         return True
     except Exception as e:
-        print(f"Error escribiendo Excel: {e}")
+        print(f"Error escribiendo Excel: {e}, El archivo probablemente está abierto en Excel u otro programa.\n"
+            "Ciérrelo e intente de nuevo")
         return False
 
 
@@ -581,8 +582,23 @@ def escribir_resultados_m1(path, df_lben, df_mon, df_base_f, df_excluidos, meta,
                 else:
                     cell.number_format = fmt
 
-    wb.save(path)
-    return True
+    try:
+        wb.save(path)
+        return True
+    except PermissionError:
+        messagebox.showerror(
+            "Error al guardar",
+            f"No se pudo guardar el archivo:\n{path}\n\n"
+            "El archivo probablemente está abierto en Excel u otro programa.\n"
+            "Ciérrelo e intente de nuevo."
+        )
+        return False
+    except Exception as e:
+        messagebox.showerror(
+            "Error al guardar",
+            f"No se pudo guardar el archivo:\n{path}\n\nDetalle: {str(e)}"
+        )
+        return False
 
 
 def escribir_resultados_m2(path, df_lben, df_mon, df_base_f, df_excluidos, meta, config):
@@ -791,8 +807,24 @@ def escribir_resultados_m2(path, df_lben, df_mon, df_base_f, df_excluidos, meta,
                 else:
                     cell.number_format = fmt
 
-    wb.save(path)
-    return True
+    try:
+        wb.save(path)
+        return True
+    except PermissionError:
+        messagebox.showerror(
+            "Error al guardar",
+            f"No se pudo guardar el archivo:\n{path}\n\n"
+            "El archivo probablemente está abierto en Excel u otro programa.\n"
+            "Ciérrelo e intente de nuevo."
+        )
+        return False
+    except Exception as e:
+        messagebox.showerror(
+            "Error al guardar",
+            f"No se pudo guardar el archivo:\n{path}\n\nDetalle: {str(e)}"
+        )
+        return False
+
 
 def _set_val(ws, r, c, val, fmt=None):
     """Escribe en una celda de forma segura, ignorando si es una celda combinada hija."""
@@ -905,6 +937,15 @@ def escribir_resultados_m3(path, res, config):
         try:
             if vif_val is not None and not np.isinf(float(vif_val)) and not np.isnan(float(vif_val)):
                 _set_val(ws_diag, f, 6, vif_val, fmt_num)
+                # VIF > 5 → resaltar en rojo
+                from openpyxl.styles import Font as XlFont, PatternFill
+                cell_vif = ws_diag.cell(row=f, column=6)
+                if float(vif_val) > 5:
+                    cell_vif.font = XlFont(color="FF0000", bold=True)
+                    cell_vif.fill = PatternFill(fill_type="solid", fgColor="FFE0E0")
+                else:
+                    cell_vif.font = XlFont(color="000000", bold=False)
+                    cell_vif.fill = PatternFill(fill_type=None)
         except: pass
 
     # 2c. Ecuación LBEn en B21
@@ -1130,9 +1171,21 @@ def escribir_resultados_m3(path, res, config):
     try:
         wb.save(path)
         return True
-    except Exception as e:
-        print(f"Error guardando Excel M3: {e}")
+    except PermissionError:
+        messagebox.showerror(
+            "Error al guardar",
+            f"No se pudo guardar el archivo:\n{path}\n\n"
+            "El archivo probablemente está abierto en Excel u otro programa.\n"
+            "Ciérrelo e intente de nuevo."
+        )
         return False
+    except Exception as e:
+        messagebox.showerror(
+            "Error al guardar",
+            f"No se pudo guardar el archivo:\n{path}\n\nDetalle: {str(e)}"
+        )
+        return False
+
 
 
 def _filas_excluidas(ws):

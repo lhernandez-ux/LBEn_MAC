@@ -44,6 +44,7 @@ def calcular_correlaciones(
     """
     Calcula r de Pearson y p-valor para cada variable independiente
     contra la variable dependiente.
+    Los outliers (IQR ±1.5) se excluyen antes del cálculo.
 
     Parámetros
     ----------
@@ -62,7 +63,16 @@ def calcular_correlaciones(
     if var_dep not in df.columns:
         return resultados
 
-    y = pd.to_numeric(df[var_dep], errors="coerce")
+    y_raw = pd.to_numeric(df[var_dep], errors="coerce")
+
+    # ── Excluir outliers del dependiente antes de calcular ────────────────────
+    _q1  = y_raw.quantile(0.25)
+    _q3  = y_raw.quantile(0.75)
+    _iqr = _q3 - _q1
+    _mask_ok = (y_raw >= (_q1 - 1.5 * _iqr)) & (y_raw <= (_q3 + 1.5 * _iqr))
+    df   = df[_mask_ok].copy()
+    y    = pd.to_numeric(df[var_dep], errors="coerce")
+    # ─────────────────────────────────────────────────────────────────────────
 
     # 1. Cálculo base de correlaciones
     for var in vars_ind:
@@ -263,11 +273,14 @@ def obtener_diagnostico_avanzado(df: pd.DataFrame, var_dep: str, vars_ind: list[
 def detectar_outliers(df: pd.DataFrame, col: str) -> dict:
     """
     Detecta valores atípicos usando el método IQR (Rango Intercuartílico).
+    Retorna conteo, mensajes individuales por fecha y límites.
     """
-    if col not in df.columns: return {"conteo": 0, "mensajes": []}
-    
+    if col not in df.columns:
+        return {"conteo": 0, "mensajes": [], "indices": [], "limites": (None, None)}
+
     y = pd.to_numeric(df[col], errors="coerce").dropna()
-    if len(y) < 5: return {"conteo": 0, "mensajes": []}
+    if len(y) < 5:
+        return {"conteo": 0, "mensajes": [], "indices": [], "limites": (None, None)}
 
     q1 = y.quantile(0.25)
     q3 = y.quantile(0.75)
@@ -277,20 +290,26 @@ def detectar_outliers(df: pd.DataFrame, col: str) -> dict:
 
     outliers_mask = (y < limite_inf) | (y > limite_sup)
     indices = y[outliers_mask].index.tolist()
-    
+
     mensajes = []
-    if len(indices) > 0:
-        for idx in indices:
-            fecha_str = df.loc[idx, "Fecha"] if "Fecha" in df.columns else f"registro {idx+1}"
-            valor = y[idx]
-            tipo = "inusualmente alto" if valor > limite_sup else "inusualmente bajo"
-            mensajes.append(f"El {fecha_str} se detectó un consumo {tipo} ({valor:,.0f}).")
-            
+    for idx in indices:
+        valor = y[idx]
+        tipo  = "alto" if valor > limite_sup else "bajo"
+
+        if "Fecha" in df.columns:
+            fecha_str = str(df.loc[idx, "Fecha"])
+        else:
+            fecha_str = f"Registro {idx + 1}"
+
+        mensajes.append(
+            f"{fecha_str}: consumo inusualmente {tipo} ({valor:,.0f})"
+        )
+
     return {
-        "conteo": len(indices),
-        "indices": indices,
+        "conteo":   len(indices),
+        "indices":  indices,
         "mensajes": mensajes,
-        "limites": (limite_inf, limite_sup)
+        "limites":  (round(limite_inf, 1), round(limite_sup, 1)),
     }
 
 def detectar_colinealidad(df: pd.DataFrame, vars_ind: list[str], threshold: float = 0.85) -> list:
@@ -444,6 +463,7 @@ def preparar_datos_scatter(
 ) -> dict:
     """
     Prepara datos limpios para un scatter plot entre var_dep y var_ind.
+    Excluye outliers del dependiente antes de graficar.
 
     Retorna dict con:
         x, y        : arrays limpios
@@ -452,8 +472,17 @@ def preparar_datos_scatter(
         r, p_valor  : estadísticos
         n           : número de puntos válidos
     """
-    y = pd.to_numeric(df[var_dep], errors="coerce")
-    x = pd.to_numeric(df[var_ind], errors="coerce")
+    y_raw = pd.to_numeric(df[var_dep], errors="coerce")
+
+    # Excluir outliers del dependiente
+    _q1  = y_raw.quantile(0.25)
+    _q3  = y_raw.quantile(0.75)
+    _iqr = _q3 - _q1
+    _mask_ok = (y_raw >= (_q1 - 1.5 * _iqr)) & (y_raw <= (_q3 + 1.5 * _iqr))
+    df_clean = df[_mask_ok].copy()
+
+    y = pd.to_numeric(df_clean[var_dep], errors="coerce")
+    x = pd.to_numeric(df_clean[var_ind], errors="coerce")
 
     mask  = y.notna() & x.notna()
     x_val = x[mask].values

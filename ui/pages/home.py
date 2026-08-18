@@ -80,12 +80,26 @@ class HomePage(ctk.CTkFrame):
         # Espaciador inferior para empujar la versión al fondo
         ctk.CTkFrame(sidebar, fg_color="transparent", height=1).pack(expand=True)
 
+        # Botón de Licencia (arriba de la versión)
+        ctk.CTkButton(
+            sidebar,
+            text="📜 Licencia",
+            font=(FONTS.family, FONTS.size_xs),
+            fg_color="transparent",
+            text_color="#7A9B8E",
+            hover_color=COLORS.bg_sidebar,
+            corner_radius=DIMS.button_radius,
+            height=24,
+            command=self._mostrar_licencia
+        ).pack(side="bottom", pady=(0, 4))
+
         # Versión
         ctk.CTkLabel(
             sidebar, text="v1.0.0",
             font=(FONTS.family, FONTS.size_xs),
             text_color="#4A6B5E"
         ).pack(side="bottom", pady=16)
+
 
     # ── Contenido principal ───────────────────────────────────────────────────
     def _build_contenido(self):
@@ -253,6 +267,84 @@ class HomePage(ctk.CTkFrame):
                 command=self.app.reiniciar_app
             ).place(relx=0.97, rely=0.97, anchor="se")
     # ── Helpers ───────────────────────────────────────────────────────────────
+    def _mostrar_licencia(self):
+        # Evita duplicar la ventana si ya está abierta
+        if hasattr(self, "_licencia_win") and self._licencia_win is not None and self._licencia_win.winfo_exists():
+            self._licencia_win.focus()
+            self._licencia_win.lift()
+            return
+
+        win = ctk.CTkToplevel(self)
+        self._licencia_win = win
+        win.title("Licencia de Uso")
+        win.geometry("620x520")
+        win.minsize(480, 360)
+        win.configure(fg_color=COLORS.bg_main)
+
+        # Hace la ventana modal (bloquea la principal mientras está abierta)
+        win.transient(self.app)
+        win.grab_set()
+
+        # Centrar respecto a la ventana principal
+        win.update_idletasks()
+        x = self.app.winfo_x() + (self.app.winfo_width() - 620) // 2
+        y = self.app.winfo_y() + (self.app.winfo_height() - 520) // 2
+        win.geometry(f"+{x}+{y}")
+
+        # Header
+        header = ctk.CTkFrame(win, fg_color=COLORS.primary, corner_radius=0, height=56)
+        header.pack(fill="x")
+        header.pack_propagate(False)
+        ctk.CTkLabel(
+            header, text="📜  Licencia de Uso del Software",
+            font=(FONTS.family, FONTS.size_lg, "bold"),
+            text_color=COLORS.text_white
+        ).pack(side="left", padx=20)
+
+        # Cuerpo con scroll
+        body = ctk.CTkTextbox(
+            win,
+            fg_color=COLORS.bg_card,
+            text_color=COLORS.text_secondary,
+            font=(FONTS.family, FONTS.size_sm),
+            wrap="word",
+            corner_radius=DIMS.card_radius
+        )
+        body.pack(fill="both", expand=True, padx=20, pady=(16, 12))
+        body.insert("1.0", self._texto_licencia())
+        body.configure(state="disabled")  # solo lectura
+
+        # Footer con botón cerrar
+        footer = ctk.CTkFrame(win, fg_color=COLORS.bg_main, corner_radius=0)
+        footer.pack(fill="x", padx=20, pady=(0, 16))
+        ctk.CTkButton(
+            footer,
+            text="Cerrar",
+            font=(FONTS.family, FONTS.size_sm, "bold"),
+            fg_color=COLORS.accent,
+            text_color=COLORS.primary,
+            hover_color="#D4E800",
+            corner_radius=DIMS.button_radius,
+            height=36,
+            width=120,
+            command=win.destroy
+        ).pack(side="right")
+
+        win.protocol("WM_DELETE_WINDOW", win.destroy)
+
+    def _texto_licencia(self):
+        path = resource_path(os.path.join("assets", "licencia.txt"))
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                return f.read()
+        except FileNotFoundError:
+            return (
+                "No se encontró el archivo de licencia.\n"
+                f"Ruta esperada: {path}"
+            )
+        except Exception as e:
+            return f"Error al cargar la licencia:\n{e}"
+      
     def _feature_card(self, parent, icono, titulo, subtitulo, col):
         card = ctk.CTkFrame(
             parent,

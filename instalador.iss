@@ -15,15 +15,24 @@ SetupIconFile={#MyAppIconFile}
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 DisableProgramGroupPage=yes
-InfoBeforeFile=C:\Users\Luisa Hernandez\Downloads\intro.txt
+
+; LICENCIA EULA
+; Convierte el .docx a .rtf desde Word: Archivo -> Guardar como -> Formato RTF
+LicenseFile=C:\Users\Luisa Hernandez\Downloads\Acuerdo_de_Licencia_de_Usuario_Final.rtf
+
 OutputDir=C:\Users\Luisa Hernandez\Desktop
 OutputBaseFilename=LBEn_App_Setup
 SolidCompression=yes
-WizardStyle=modern dynamic
+WizardStyle=modern
 
 [Languages]
-Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Messages]
+LicenseLabel3=Por favor lea el siguiente Acuerdo de Licencia de Usuario Final. Debe aceptar los términos del acuerdo antes de continuar con la instalación.
+LicenseAccepted=&Acepto el acuerdo
+LicenseNotAccepted=&No acepto el acuerdo
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked

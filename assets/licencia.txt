@@ -1,0 +1,47 @@
+                                                     Acuerdo de Licencia de Usuario Final
+                                                     
+Herramienta Digital de Línea Base Energética.
+
+Puesta a disposición por: e2 Energía Eficiente S.A E.S.P. (e2)
+
+Titular y autor: e2 Energía Eficiente S.A E.S.P.
+
+Usuario: Usuario Final. Representantes o líderes de las siguientes edificaciones: Área común Minorista (Armenia), Consejo Municipal (Armenia), Unidad Intermedia Sur (Armenia), Secretaria de educación Municipal (Armenia), Biblioteca Publica Gabriel García Márquez (Bogotá), Centro dermatológico Federico Lleras (Bogotá), Hospital de Fontibón (Bogotá), Hospital Vista Hermosa (Bogotá), Hospital la Victoria (Bogotá), Hospital Pediátrico Tintal (Bogotá), Instituto nacional de salud sede CAN (Bogotá), Centro cultural de Cali	(Cali), INEM Jorge Isaac Sede Principal (Cali), Piscinas Panamericanas (Cali), PTAP Puerto Mallarino (Cali), PTAP Río Cali (Cali), Centro Verde (Montería), IE Normal Superior (Montería), Hospital Vida Sinú Comuna 6 (Montería), Hospital Vida Sinú La Gloria (Montería), Hospital Vida Sinú La Granja (Montería), IE Antonia Santos (Montería), Supermercado Popular de Oriente (Montería), Alcaldía Municipal de Villavicencio, Centro de Salud el Recreo (Villavicencio), Centro de Salud especializado Materno Infantil (Villavicencio), Secretaria de Infraestructura (Villavicencio), Secretaria de Gestión Social y Participación Ciudadana (Villavicencio), Secretaría de Ambiente y Desarrollo Rural (Florencia), Casa de Justicia (Florencia), Galería la Concordia (Florencia), Secretaria de Inclusión y Reconciliación Social (Florencia), Secretaria de Salud Municipal (Florencia), Parque Deportivo IMDRI (Ibagué), Palacio Municipal (Ibagué)
+
+
+          © 2026 e2 Energía Eficiente S.A. E.S.P. — Todos los derechos de autoría reservados.
+
+
+AVISO: Lea este acuerdo antes de instalar la herramienta. Al seleccionar «Acepto el acuerdo» usted declara haber leído, comprendido y aceptado todos sus términos. Si no está de acuerdo, seleccione «No acepto» y la instalación no continuará.
+
+
+1.	NATURALEZA DE LA HERRAMIENTA:
+Esta herramienta fue desarrollada por e2 Energía Eficiente S.A. E.S.P. y es puesta a disposición de los usuarios finales de las edificaciones listadas en el campo usuario, en virtud del Proyecto SuPPUrbP - City Climate Finance Gap Fund No. G-060044-020 - Contrato No. 4500013965 suscrito con e2.
+Esta herramienta permite automatizar el levantamiento de la línea base energética, el seguimiento de consumos y la estimación de ahorros, en cumplimiento de la Resolución UPME 016 de 2024 y la NTC ISO 50001:2019.
+2.	CONCESIÓN DE LA LICENCIA:
+e2 Energía Eficiente S.A E.S. P (e2), pone la herramienta a disposición de los usuarios otorgando licencia de uso no exclusiva, gratuita e intransferible para descargar, instalar y utilizar.
+El Usuario queda autorizado exclusivamente para: i) Instalar la herramienta en equipos de su propiedad o bajo su control, ii) Utilizarla para el levantamiento de línea base energética de la edificación correspondiente iii) Generar reportes de desempeño energético para uso interno y ante las autoridades que corresponda y iv) Realizar copias de seguridad estrictamente necesarias para la continuidad operativa.
+3.	PROPIEDAD INTELECTUAL 
+Este Software se concede bajo licencia, no se vende. 
+•	Titularidad: E2 Energía Eficiente S.A. E.S.P. conserva la titularidad de todos los derechos patrimoniales y morales sobre la herramienta. Usted no adquiere ningún derecho de propiedad sobre ella; solo un derecho de uso conforme a este acuerdo.
+•	Reserva de derechos: Ningún derecho de propiedad intelectual sobre el Software es transferido al Usuario en virtud del presente contrato. La licencia otorgada no constituye en ningún caso una cesión de derechos, sino una autorización limitada de uso conforme a las condiciones establecidas en la cláusula segunda del presente documento. 
+•	Derechos morales: Las partes reconocen que los derechos morales del autor del Software son inalienables, irrenunciables e imprescriptibles, conforme a la legislación colombiana, y se compromete a respetarlos.
+
+4.	RESTRICCIONES Y PROHIBICIONES
+Todo derecho no concedido expresamente se entiende reservado a su Titular. Queda prohibido al Usuario:
+•	Ingeniería inversa: Queda prohibido descompilar, desensamblar o intentar de cualquier forma acceder al código fuente de la herramienta. El código fuente es de carácter cerrado y constituye información confidencial.
+•	Modificación: Queda prohibido modificar, adaptar, traducir ni crear obras derivadas basadas en esta herramienta. Toda actualización o modificación deberá ser realizada exclusivamente por e2 Energía Eficiente S.A. E.S.P., en su calidad de titular. 
+•	Distribución y comercialización: El Usuario no podrá vender, arrendar, ceder, sublicenciar, distribuir ni transferir la herramienta a terceros bajo ningún título.
+•	Uso fuera del objeto declarado: El Usuario no podrá utilizar la herramienta para finalidades distintas a las descritas en el presente acuerdo, ni de manera que infrinja la ley o los derechos de terceros.
+4. INTEGRIDAD Y ACTUALIZACIONES
+Las actualizaciones, correcciones y nuevas versiones de esta herramienta serán realizadas exclusivamente por el Titular del software garantizando la integridad funcional de éste. El Autor no se responsabiliza por el funcionamiento de versiones modificadas por terceros sin su autorización.
+5. TRATAMIENTO DE DATOS DE USO
+Las partes se obligan a cumplir con las disposiciones de la Ley 1581 de 2012, el Decreto 1377 de 2013, el Decreto 1074 de 2015 y demás normas concordantes en materia de protección de datos personales. 
+
+6. EXONERACIÓN DE GARANTÍAS
+Esta herramienta se proporciona (as-is), sin garantía de ningún tipo, expresa o implícita. El Titular no asume responsabilidad por daños directos, indirectos o consecuentes derivados del uso, la imposibilidad de uso o los resultados obtenidos mediante esta herramienta. El usuario es responsable de verificar que los resultados generados cumplen con los requisitos normativos aplicables a su instalación.
+7. LEY APLICABLE
+El presente acuerdo se rige por las leyes de la República de Colombia, en particular la Ley 23 de 1982, la Ley 44 de 1993 y la Decisión Andina 351 de 1993. Cualquier controversia derivada de su interpretación o ejecución será resuelta ante los jueces competentes de la República de Colombia.
+
+DECLARACIÓN DE ACEPTACIÓN
+Al hacer clic en «Acepto el acuerdo» o al instalar y utilizar la herramienta, el Usuario declara que: (i) ha leído y comprendido íntegramente los términos del presente acuerdo; (ii) acepta quedar vinculado por sus disposiciones (iii)tiene tiene autoridad para celebrar este acuerdo en nombre de la entidad que representa; y (iv) autoriza el tratamiento de sus datos de registro conforme a la Sección V.
